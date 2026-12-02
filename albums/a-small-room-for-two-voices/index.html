@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <title>A Small Room for Two Voices</title>
+        <meta charset="utf-8">
+        <meta name="description" content="A Small Room for Two Voices is seven songs played close together in one low-ceilinged room: steel-string guitars, an upright bass, brushes on a snare, a cello, a harmonica, a fiddle, and a mandolin - and above them, two wordless voices that sing almost everything in tight, parallel harmony, a third apart, like brothers who learned to breathe at the same time. Sweetness and bruise sit side by side here; the waltz and the murder-ballad share a candle.">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="https://craigahobbs.github.io/plunk/app.css">
+        <link rel="modulepreload" href="https://craigahobbs.github.io/plunk/lib/app.js">
+    </head>
+    <body>
+        <script type="module">
+            import {Plunk} from "https://craigahobbs.github.io/plunk/lib/app.js";
+            const app = new Plunk(window, {'albumURL': 'album.json'});
+            window.plunk = app;
+            app.run();
+        </script>
+    </body>
+</html>
