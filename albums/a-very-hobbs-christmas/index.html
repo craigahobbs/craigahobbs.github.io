@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <title>A Very Hobbs Christmas</title>
+        <meta charset="utf-8">
+        <meta name="description" content="A Very Hobbs Christmas is the Christmas record that plays itself after the house goes dark - seven songs that sound exactly like the season, right up until they don't. Sleigh bells, a glockenspiel, and a saxophone with too many opinions run all the way through it, and so do four little notes - up, up, and back down - that belong to someone sitting on the shelf by the tree.">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="https://craigahobbs.github.io/plunk/app.css">
+        <link rel="modulepreload" href="https://craigahobbs.github.io/plunk/app/app.js">
+    </head>
+    <body>
+        <script type="module">
+            import {Plunk} from "https://craigahobbs.github.io/plunk/app/app.js";
+            const app = new Plunk(window, {'albumURL': 'album.json'});
+            window.plunk = app;
+            app.run();
+        </script>
+    </body>
+</html>
