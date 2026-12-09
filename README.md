@@ -30,6 +30,8 @@
 
 [picoocr](https://github.com/craigahobbs/picoocr#readme)
 
+[picosong](https://github.com/craigahobbs/picosong#readme)
+
 [picovox](https://github.com/craigahobbs/picovox#readme)
 
 [schema-markdown-js](https://github.com/craigahobbs/schema-markdown-js#readme)
