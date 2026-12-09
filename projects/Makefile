@@ -6,6 +6,7 @@
 help:
 	@echo 'usage: make [changed|clean|commit|gh-pages|gh-pages-check|help|list|markdown-up|pull|superclean]'
 	@echo '            TYPE=[python|javascript|build|other]'
+	@echo '            START=<project-name>'
 
 
 # The source directory
@@ -16,11 +17,17 @@ SRC_DIR ?= ../..
 MAKEJ ?= -j
 
 
+# The start project - projects prior to the start project are skipped
+_STARTED := $(if $(START),,1)
+
+
 # Project rule header function - args are (project_type, project_name, rule)
 define PROJECT_RULE_HEADER
 .PHONY: _$(strip $(3))-$(strip $(2))
 ifneq '$(findstring $(strip $(1)),$(if $(TYPE),$(TYPE),$(1)))' ''
+ifneq '$$(_STARTED)' ''
 $(strip $(3)): _$(strip $(3))-$(strip $(2))
+endif
 endif
 _$(strip $(3))-$(strip $(2)):
 endef
@@ -28,6 +35,11 @@ endef
 
 # Project rules function - args are (project_type, project_name, git_repository, flags)
 define PROJECT_RULES
+
+# START - skip projects prior to the start project
+ifeq '$$(START)' '$(strip $(2))'
+_STARTED := 1
+endif
 
 # changed
 $(call PROJECT_RULE_HEADER, $(1), $(2), changed)
@@ -151,3 +163,9 @@ $(eval $(call PROJECT_RULES, other, responsible-maintenance, 'git@github.com:cra
 $(eval $(call PROJECT_RULES, other, solar, 'git@github.com:craigahobbs/solar.git'))
 $(eval $(call PROJECT_RULES, other, sunrise, 'git@github.com:craigahobbs/sunrise.git'))
 $(eval $(call PROJECT_RULES, other, treadmill-index, 'git@github.com:craigahobbs/treadmill-index.git'))
+
+
+# Fail if the start project is unknown
+ifeq '$(_STARTED)' ''
+$(error Unknown START project "$(START)")
+endif
