@@ -23,6 +23,7 @@ PACKAGES = [
     {'Package': 'picosong', 'Language': 'JavaScript'},
     {'Package': 'picovox', 'Language': 'JavaScript'},
     {'Package': 'schema-markdown', 'Language': 'JavaScript'},
+    {'Package': 'simple-esm-lint', 'Language': 'JavaScript'},
 
     # Python packages
     {'Package': 'bare-script', 'Language': 'Python'},

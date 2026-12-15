@@ -127,6 +127,7 @@ $(eval $(call PROJECT_RULES, javascript, picosong, 'git@github.com:craigahobbs/p
 $(eval $(call PROJECT_RULES, javascript, picovox, 'git@github.com:craigahobbs/picovox.git'))
 $(eval $(call PROJECT_RULES, javascript, schema-markdown-doc, 'git@github.com:craigahobbs/schema-markdown-doc.git'))
 $(eval $(call PROJECT_RULES, javascript, schema-markdown-js, 'git@github.com:craigahobbs/schema-markdown-js.git'))
+$(eval $(call PROJECT_RULES, javascript, simple-lint, 'git@github.com:craigahobbs/simple-lint.git'))
 
 # Python projects
 $(eval $(call PROJECT_RULES, python, bare-script-py, 'git@github.com:craigahobbs/bare-script-py.git'))
