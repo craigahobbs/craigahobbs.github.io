@@ -45,12 +45,6 @@ function testColorRampStorageGet():
 endfunction
 
 
-# sessionStorageGet mock that returns a focus ID
-function testColorRampSessionGet():
-    return 'colorRampR0'
-endfunction
-
-
 # Capture the mock call log of rendering the given ramp - the expected render tail of
 # interaction-handler tests. Render correctness itself is anchored by testColorRampRender's
 # explicit whole-log assertion.
@@ -434,24 +428,6 @@ function testColorRampRender():
     ])
 endfunction
 unittestRunTest('testColorRampRender')
-
-
-function testColorRampRenderFocus():
-    unittestMockAll()
-    localStorageClear()
-    testColorRampMockRender()
-    unittestMockOne('sessionStorageGet', testColorRampSessionGet)
-    colorRampRender({'hex': false})
-    calls = unittestMockEnd()
-
-    # The focus is restored and the focus session key is removed
-    expected = [['localStorageClear', []]]
-    arrayExtend(expected, testColorRampRenderCalls({'hex': false}, colorRampCreateDefault()))
-    arrayPush(expected, ['documentSetFocus', ['colorRampR0']])
-    arrayPush(expected, ['sessionStorageRemove', ['colorRampFocus']])
-    unittestDeepEqual(calls, expected)
-endfunction
-unittestRunTest('testColorRampRenderFocus')
 
 
 #

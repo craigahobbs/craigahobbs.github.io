@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Notes for coding agents working in this repository.
+Notes for coding agents working in this directory.
 
 ## Project overview
 
@@ -37,9 +37,8 @@ showing "Click to play") until MarkdownUp's `voiceReady` is true.
 
 ## Authoring BareScript code
 
-Before writing, modifying, or reviewing BareScript code, read the bare-script skill,
-`.claude/skills/bare-script/SKILL.md`. It is the reference for the language, the built-in and include
-libraries, the MarkdownUp application pattern, and the unit-test and mocking pattern.
+Before writing, modifying, or reviewing BareScript code, read the bare-script skill. It is the reference for the
+language, the built-in and include libraries, the MarkdownUp application pattern, and the unit-test and mocking pattern.
 
 ## Commands
 
@@ -52,6 +51,21 @@ libraries, the MarkdownUp application pattern, and the unit-test and mocking pat
 
 `make commit`, `make test`, and `make lint` depend on `spaceshipHiggsBoson.bare`, which the Makefile otherwise generates with
 Claude Code - create `spaceshipHiggsBoson.bare` before running them.
+
+## python-build
+
+This is a [python-build](https://github.com/craigahobbs/python-build#readme) `Makefile.tool` project. Read the
+python-build skill before running tests, lint, or changing the Makefile:
+[`../../python-build/SKILL.md`](../../python-build/SKILL.md) if that file exists, otherwise
+[https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md).
+
+## Responsible Maintenance
+
+This project follows [Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/): 100% unit test
+coverage, minimal total dependencies, pedantic static analysis, and no unused code. The Responsible Maintenance skill
+(https://craigahobbs.github.io/responsible-maintenance/SKILL.md) says how. After a meaningful code change, run a
+profile-guided optimization loop and then a simplification loop - the bare-script skill's "Optimizing and simplifying
+BareScript" section defines those loops.
 
 ## Conventions
 

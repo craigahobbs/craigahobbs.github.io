@@ -46,6 +46,21 @@ on first use (copied from `../../python-build` if that checkout exists), which b
 
 The parent directory's Makefile runs `commit` and `clean` for this project, too.
 
+## python-build
+
+This is a [python-build](https://github.com/craigahobbs/python-build#readme) `Makefile.tool` project. Read the
+python-build skill before running tests, lint, or changing the Makefile:
+[`../../python-build/SKILL.md`](../../python-build/SKILL.md) if that file exists, otherwise
+[https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md).
+
+## Responsible Maintenance
+
+This project follows [Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/): 100% unit test
+coverage, minimal total dependencies, pedantic static analysis, and no unused code. The Responsible Maintenance skill
+(https://craigahobbs.github.io/responsible-maintenance/SKILL.md) says how. After a meaningful code change, run a
+profile-guided optimization loop and then a simplification loop - the bare-script skill's "Optimizing and simplifying
+BareScript" section defines those loops.
+
 ## Tests
 
 The unit tests are in `test/testFruitFlyTrap.bare`, with expected-value helpers in `test/testFruitFlyTrapHelpers.bare`.

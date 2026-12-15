@@ -14,6 +14,7 @@ clean:
 	$(MAKE) -C fruit-fly-trap clean
 	$(MAKE) -C life clean
 	$(MAKE) -C money clean
+	$(MAKE) -C spaceshipHiggsBoson clean
 
 
 .PHONY: commit
@@ -23,6 +24,7 @@ commit:
 	$(MAKE) -C fruit-fly-trap commit
 	$(MAKE) -C life commit
 	$(MAKE) -C money commit
+	$(MAKE) -C spaceshipHiggsBoson commit
 
 
 .PHONY: gh-pages
@@ -37,3 +39,4 @@ superclean:
 	$(MAKE) -C fruit-fly-trap superclean
 	$(MAKE) -C life superclean
 	$(MAKE) -C money superclean
+	$(MAKE) -C spaceshipHiggsBoson superclean

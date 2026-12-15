@@ -78,13 +78,6 @@ function colorRampRender(args):
 
     # Render the color editor
     colorRampRenderEditor(args, ramp)
-
-    # Restore focus if needed
-    focusId = sessionStorageGet('colorRampFocus')
-    if focusId != null:
-        documentSetFocus(focusId)
-        sessionStorageRemove('colorRampFocus')
-    endif
 endfunction
 
 

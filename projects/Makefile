@@ -144,9 +144,7 @@ $(eval $(call PROJECT_RULES, python, unittest-parallel, 'git@github.com:craigaho
 
 # Build projects
 $(eval $(call PROJECT_RULES, build, javascript-build, 'git@github.com:craigahobbs/javascript-build.git', no-parallel))
-$(eval $(call PROJECT_RULES, build, javascript-template, 'git@github.com:craigahobbs/javascript-template.git', no-parallel))
 $(eval $(call PROJECT_RULES, build, python-build, 'git@github.com:craigahobbs/python-build.git', no-parallel))
-$(eval $(call PROJECT_RULES, build, python-template, 'git@github.com:craigahobbs/python-template.git', no-parallel))
 
 # Other projects
 $(eval $(call PROJECT_RULES, other, antikythera, 'git@github.com:craigahobbs/antikythera.git'))

@@ -10,7 +10,7 @@ Create a novel theoretical spacecraft design that uses the Higgs Boson as part o
 
 Implement the application described above:
 
-- First, read the bare-script skill, `.claude/skills/bare-script/SKILL.md`, and `CLAUDE.md`.
+- First, read the bare-script skill and `CLAUDE.md`.
 - Implement the application in `spaceshipHiggsBoson.bare` with the main function `spaceshipHiggsBosonMain()`, which
   `spaceshipHiggsBoson.md` calls. Escape user-provided text with `markdownEscape` before printing it as Markdown.
 - Write unit tests in `test/testSpaceshipHiggsBoson.bare` using the skill's unittest.bare and unittestMock.bare
