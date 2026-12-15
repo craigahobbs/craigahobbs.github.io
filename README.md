@@ -36,7 +36,7 @@
 
 [schema-markdown-js](https://github.com/craigahobbs/schema-markdown-js#readme)
 
-[simple-lint](https://github.com/craigahobbs/simple-lint#readme)
+[simple-esm-lint](https://github.com/craigahobbs/simple-esm-lint#readme)
 
 
 ## Python Packages
