@@ -31,7 +31,6 @@ PACKAGES = [
     {'Package': 'ctxkit', 'Language': 'Python'},
     {'Package': 'markdown-up', 'Language': 'Python'},
     {'Package': 'ollama-chat', 'Language': 'Python'},
-    {'Package': 'sageroad', 'Language': 'Python'},
     {'Package': 'schema-markdown', 'Language': 'Python'},
     {'Package': 'simple-git-changelog', 'Language': 'Python'},
     {'Package': 'template-specialize', 'Language': 'Python'},
