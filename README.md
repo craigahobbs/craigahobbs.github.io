@@ -5,7 +5,7 @@
 
 [Antikythera Mechanism](https://craigahobbs.github.io/antikythera/)
 
-[MarkdownUp](https://github.com/craigahobbs/markdown-up-py#readme)
+[MarkdownUp](https://craigahobbs.github.io/markdown-up/)
 
 [npm Dependency Explorer](https://craigahobbs.github.io/npm-dependency-explorer/)
 
