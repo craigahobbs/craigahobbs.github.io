@@ -394,26 +394,27 @@ export function shipPartsNew(quality) {
         meshBox(command, [3.4, -0.25, -0.79], [3.9, 0.25, -0.7], darkProps);
     }
 
-    // The field modulator spokes - the hub's collar, and four braced spokes, each with a field modulator mid-span
+    // The field modulator spokes - the hub's collar, and four braced spokes, each with a field modulator mid-span (the
+    // braces meet the ring's detector apart, so that their sides don't share a plane)
     meshStrut(spokes, [1, 0, 0], [1.8, 0, 0], 0.42, segments, darkProps, true);
     for (let spoke = 0; spoke < 4; spoke++) {
         const part = [];
-        meshStrut(part, [1.05, 0.4, 0], [1.4, 2.42, 0], 0.06, strutSides, trussProps);
-        meshStrut(part, [1.75, 0.4, 0], [1.4, 2.42, 0], 0.06, strutSides, trussProps);
+        meshStrut(part, [1.05, 0.4, 0], [1.24, 2.36, 0], 0.06, strutSides, trussProps);
+        meshStrut(part, [1.75, 0.4, 0], [1.56, 2.36, 0], 0.06, strutSides, trussProps);
         meshStrut(part, [1.4, 0.4, 0], [1.4, 2.42, 0], 0.045, strutSides, trussProps);
         meshStrut(part, [1.4, 1.15, 0], [1.4, 1.75, 0], 0.15, strutSides, goldProps, true);
         meshStrut(part, [1.4, 1.38, 0], [1.4, 1.52, 0], 0.16, strutSides, meshProps([120, 230, 255], 1, 1, false, 0));
         meshPlace(spokes, part, matRotX(spoke * 90 * deg), [0, 0, 0]);
     }
 
-    // The Higgs factory ring, its magnets between the spokes (flanged, with fine detail), and its detectors, where the
-    // spokes meet it
+    // The Higgs factory ring, its magnets between the spokes (flanged, with fine detail - the flanges close the magnets'
+    // ends, so that no two faces share a plane), and its detectors, where the spokes meet it
     meshTorus(ring, 1.4, 2.7, 0.3, quality.ringMajor, quality.ringMinor, ringProps);
     for (let magnet = 0; magnet < 12; magnet++) {
         const angle = (15 + 30 * magnet) * deg;
         const center = [1.4, 2.7 * Math.cos(angle), 2.7 * Math.sin(angle)];
         const tangent = [0, -0.26 * Math.sin(angle), 0.26 * Math.cos(angle)];
-        meshStrut(ring, vecSub(center, tangent), vecAdd(center, tangent), 0.36, quality.ringMinor + 2, darkProps, true);
+        meshStrut(ring, vecSub(center, tangent), vecAdd(center, tangent), 0.36, quality.ringMinor + 2, darkProps, !shipFine);
         if (shipFine) {
             for (const end of [1, -1]) {
                 const flange = vecAdd(center, vecScale(tangent, end));

@@ -1,7 +1,7 @@
 // Licensed under the MIT License
 // https://github.com/craigahobbs/craigahobbs.github.io/blob/main/LICENSE
 
-import {deg, matApply, matRotX, matRotY, matScale, vecDot, vecLength, vecNormalize, vecSub} from '../lib/math3d.js';
+import {deg, matApply, matRotX, matRotY, matScale, vecCross, vecDot, vecLength, vecNormalize, vecSub} from '../lib/math3d.js';
 import {
     earthDisplayRadius, earthSpin, meshes, meshesNew, plumeMeshNew, qualityLevels, sceneAddEarth, sceneAddHorizon, sceneAddShip,
     sceneAddStarfield, shipLabels, shipPartsNew, starField, stars, tugMeshNew, viewerDistance, viewerPitch, viewerScene, viewerYaw
@@ -27,6 +27,56 @@ function assertNear(actual, expected) {
 function emptyScene() {
     return sceneNew({'eye': [0, 0, -50], 'target': [0, 0, 0], 'lens': 1}, [0, 1, 0]);
 }
+
+
+// The pairs of a mesh's faces that face the same way in the same plane, and overlap - they'd z-fight, flickering. Two
+// faces overlap if a point of one - its center, or a corner pulled a little toward it - is inside the other.
+function coplanarFaces(mesh) {
+    const inPlane = (normal) => {
+        const axisU = vecNormalize(vecCross(normal, Math.abs(normal[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+        const axisV = vecCross(normal, axisU);
+        return (point) => [vecDot(point, axisU), vecDot(point, axisV)];
+    };
+    const isInside = ([pointU, pointV], polygon) => polygon.reduce((isIn, [uA, vA], ixPoint) => {
+        const [uB, vB] = polygon.at(ixPoint - 1);
+        return (vA > pointV) !== (vB > pointV) && pointU < (uB - uA) * (pointV - vA) / (vB - vA) + uA ? !isIn : isIn;
+    }, false);
+    const facePoints = (face) => [
+        face.center, ...face.pts.map((point) => point.map((value, axis) => 0.98 * value + 0.02 * face.center[axis]))
+    ];
+    const planes = new Map();
+    const pairs = [];
+    for (const face of mesh) {
+        const normal = vecNormalize(face.normal);
+        const key = [...normal, vecDot(normal, face.center)].map((value) => Math.round(value * 1000)).join();
+        const project = inPlane(normal);
+        const polygon = face.pts.map(project);
+        for (const other of planes.get(key) ?? []) {
+            const otherPolygon = other.pts.map(project);
+            if (facePoints(face).some((point) => isInside(project(point), otherPolygon)) ||
+                facePoints(other).some((point) => isInside(project(point), polygon))) {
+                pairs.push([face, other]);
+            }
+        }
+        planes.set(key, [...(planes.get(key) ?? []), face]);
+    }
+    return pairs;
+}
+
+
+test('coplanarFaces', () => {
+    // Two squares in the same plane, facing the same way, that overlap - and ones that don't
+    const square = (offsetX, offsetY, normalY) => ({
+        'pts': [[offsetX, offsetY, 0], [offsetX + 1, offsetY, 0], [offsetX + 1, offsetY, 1], [offsetX, offsetY, 1]],
+        'normal': [0, normalY, 0],
+        'center': [offsetX + 0.5, offsetY, 0.5]
+    });
+    const [faceA, faceB] = [square(0, 0, 1), square(0.5, 0, 1)];
+    assert.deepEqual(coplanarFaces([faceA, faceB]), [[faceB, faceA]]);
+    assert.deepEqual(coplanarFaces([faceA, square(2, 0, 1)]), []);
+    assert.deepEqual(coplanarFaces([faceA, square(0.5, 0.1, 1)]), []);
+    assert.deepEqual(coplanarFaces([faceA, square(0.5, 0, -1)]), []);
+});
 
 
 test('qualityLevels', () => {
@@ -311,8 +361,8 @@ test('shipPartsNew', () => {
     // The higher levels' fine detail - the hull's panels, the spine's equipment and cable trays, the command module's
     // handrails and hatch, the ring's flanged magnets, the radiators' frames and more pipes, and more nozzle ribs
     const high = shipPartsNew(qualityLevels[2]);
-    assert.deepEqual(high.map((part) => part.length), [974, 477, 148, 712, 300, 314, 429]);
-    assert.deepEqual(shipPartsNew(qualityLevels[3]).map((part) => part.length), [1398, 597, 154, 1008, 300, 440, 537]);
+    assert.deepEqual(high.map((part) => part.length), [974, 477, 148, 688, 300, 314, 429]);
+    assert.deepEqual(shipPartsNew(qualityLevels[3]).map((part) => part.length), [1398, 597, 154, 984, 300, 440, 537]);
     assert.equal(high[1].filter((face) => face.color.join() === '186,192,206').length, 117);
     assert.equal(high[5].filter((face) => face.color.join() === '166,150,218').length, 64);
     assert.deepEqual(medium[1].filter((face) => face.color.join() === '186,192,206'), []);
@@ -331,6 +381,16 @@ test('shipPartsNew', () => {
     assertNear(extent(0), [-6.6, 6.82]);
     assertNear(extent(1), [-3.1, 3.1]);
     assertNear(extent(2), [-3.45, 3.45]);
+});
+
+
+test('shipPartsNew, no z-fighting', () => {
+    // At every level, no two of the ship's faces share a plane - e.g., a flange's face and its magnet's end - nor
+    // two of the tug's, so none flicker in a close-up
+    for (const quality of qualityLevels) {
+        assert.deepEqual(coplanarFaces(shipPartsNew(quality).flat()), [], quality.name);
+        assert.deepEqual(coplanarFaces(tugMeshNew(quality)), [], quality.name);
+    }
 });
 
 
