@@ -827,7 +827,14 @@ const giantBands = colorRamp([
     [11, [158, 104, 72]], [19, [206, 160, 112]], [27, [226, 204, 162]], [36, [168, 126, 92]], [46, [214, 190, 150]],
     [58, [156, 124, 100]], [72, [140, 120, 104]], [90, [118, 104, 94]]
 ]);
-const giantStorm = [-22, 40, 6, 13];
+
+/**
+ * The gas giant's great storm's region - [latitude, longitude, latitude radius, longitude radius], in degrees
+ *
+ * @type {number[]}
+ */
+export const giantStorm = [-22, 40, 6, 13];
+
 const stormDark = [176, 84, 58];
 const stormLight = [214, 128, 90];
 const stormCollar = [240, 226, 196];

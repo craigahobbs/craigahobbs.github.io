@@ -467,6 +467,21 @@ test('Renderer.render', () => {
     const draws = glDraws(renderer);
     assert.deepEqual(draws, [...viewDraws, ...viewDraws]);
 
+    // The transparent meshes, and only they, are drawn a little toward the eye - so that a shell on a surface (clouds on
+    // a planet) is in front of it
+    assert.deepEqual(callsNamed(gl, 'polygonOffset'), [['polygonOffset', -1, -2]]);
+    const offsetDraws = [];
+    let offset = false;
+    for (const [name, ...args] of gl.calls) {
+        if ((name === 'enable' || name === 'disable') && args[0] === gl.POLYGON_OFFSET_FILL) {
+            offset = name === 'enable';
+        } else if (name === 'drawArrays' && offset) {
+            offsetDraws.push(args.slice(1));
+        }
+    }
+    assert.deepEqual(offsetDraws, [[3, 3], [6, 3], [3, 3], [6, 3]]);
+    assert.equal(offset, false);
+
     // The meshes - in order, then the transparent ones back to front
     const meshPositions = [[0, 0, 0], [2, 0, 0], [0, 0, 5], [0, 0, 5], [2, 0, 0], [0, 0, 0]];
     assert.deepEqual(uniformValues(gl, 'uModel').map(([, matrix]) => [...matrix.slice(12, 15)]), [...meshPositions, ...meshPositions]);

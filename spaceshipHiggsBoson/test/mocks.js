@@ -8,8 +8,8 @@ import {JSDOM} from 'jsdom/lib/api.js';
 const glConstants = [
     'ARRAY_BUFFER', 'BACK', 'BLEND', 'CLAMP_TO_EDGE', 'COLOR_BUFFER_BIT', 'COMPILE_STATUS', 'CULL_FACE', 'CW',
     'DEPTH_BUFFER_BIT', 'DEPTH_TEST', 'FLOAT', 'FRAGMENT_SHADER', 'FRAMEBUFFER', 'LEQUAL', 'LINEAR', 'LINEAR_MIPMAP_LINEAR',
-    'LINK_STATUS', 'ONE', 'ONE_MINUS_SRC_ALPHA', 'POINTS', 'REPEAT', 'RGBA', 'SCISSOR_TEST', 'STATIC_DRAW', 'STREAM_DRAW',
-    'TEXTURE0', 'TEXTURE1', 'TEXTURE2', 'TEXTURE_2D', 'TEXTURE_MAG_FILTER', 'TEXTURE_MIN_FILTER', 'TEXTURE_WRAP_S',
+    'LINK_STATUS', 'ONE', 'ONE_MINUS_SRC_ALPHA', 'POINTS', 'POLYGON_OFFSET_FILL', 'REPEAT', 'RGBA', 'SCISSOR_TEST', 'STATIC_DRAW',
+    'STREAM_DRAW', 'TEXTURE0', 'TEXTURE1', 'TEXTURE2', 'TEXTURE_2D', 'TEXTURE_MAG_FILTER', 'TEXTURE_MIN_FILTER', 'TEXTURE_WRAP_S',
     'TEXTURE_WRAP_T', 'TRIANGLES', 'UNPACK_PREMULTIPLY_ALPHA_WEBGL', 'UNSIGNED_BYTE', 'VERTEX_SHADER'
 ];
 
@@ -18,7 +18,7 @@ const glConstants = [
 const glVoidMethods = [
     'activeTexture', 'attachShader', 'bindBuffer', 'bindFramebuffer', 'bindTexture', 'blendFunc', 'bufferData', 'clear',
     'clearColor', 'compileShader', 'cullFace', 'depthFunc', 'depthMask', 'disable', 'disableVertexAttribArray', 'drawArrays',
-    'enable', 'enableVertexAttribArray', 'frontFace', 'generateMipmap', 'linkProgram', 'pixelStorei', 'scissor',
+    'enable', 'enableVertexAttribArray', 'frontFace', 'generateMipmap', 'linkProgram', 'pixelStorei', 'polygonOffset', 'scissor',
     'shaderSource', 'texImage2D', 'texParameterf', 'texParameteri', 'uniform1f', 'uniform1i', 'uniform2f', 'uniform2fv',
     'uniform3f', 'uniform3fv', 'uniform4fv', 'uniformMatrix4fv', 'useProgram', 'vertexAttribPointer', 'viewport'
 ];

@@ -299,8 +299,8 @@ test('castPage', () => {
         ['Earth orbit, wide', 'Scenes: Construction, Home'],
         ['Interstellar space', 'Scenes: Outbound, Homeward'],
         ['Approaching α Centauri Ab', 'Scenes: Arrival'],
-        ['α Centauri Ab, close', 'Scenes: α Centauri'],
         ['α Centauri Ab, wide', 'Scenes: α Centauri'],
+        ['α Centauri Ab, close', 'Scenes: α Centauri'],
         ['Approaching Earth', 'Scenes: Earthrise'],
         ['Over the Moon', 'Scenes: Earthrise'],
         ['The stars', 'Scenes: The End']

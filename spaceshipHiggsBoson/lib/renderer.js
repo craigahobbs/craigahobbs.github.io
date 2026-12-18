@@ -509,6 +509,7 @@ export class Renderer {
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.frontFace(gl.CW);
         gl.cullFace(gl.BACK);
+        gl.polygonOffset(-1, -2);
 
         // The transparent things, back to front - transparent meshes, glows, and paths
         const blended = [];
@@ -573,11 +574,15 @@ export class Renderer {
                 this.drawMesh(item, ['opaque', 'opaqueDouble'], viewProjection, scene.light, eye);
             }
 
-            // The transparent things, back to front
+            // The transparent things, back to front - a transparent mesh is drawn a little toward the eye (a few steps of
+            // the depth buffer), so that a shell on an opaque surface, like the clouds on the Earth, is in front of it
+            // however far away it is
             gl.depthMask(false);
             for (const {type, item} of blended) {
                 if (type === 'mesh') {
+                    gl.enable(gl.POLYGON_OFFSET_FILL);
                     this.drawMesh(item, ['blend', 'blendDouble'], viewProjection, scene.light, eye);
+                    gl.disable(gl.POLYGON_OFFSET_FILL);
                 } else if (type === 'glow') {
                     const texture = this.gradientTextures[item.gradient];
                     this.drawSprite(viewProjection, item.center, axes, item.radius, texture, [1, 1, 1, 1], false);

@@ -195,12 +195,12 @@ test('sceneAddEarth, clouds', () => {
     const scene = emptyScene();
     sceneAddEarth(scene, meshes(2), [0, 0, 0], 10);
 
-    // The clouds turn faster than the Earth
+    // The clouds turn with the Earth
     assert.equal(scene.meshes.length, 2);
     assert.equal(scene.meshes[0].mesh, meshes(2).earth);
     assertNear(scene.meshes[0].matrix, matRotY(10 * earthSpin));
     assert.equal(scene.meshes[1].mesh, meshes(2).clouds);
-    assertNear(scene.meshes[1].matrix, matRotY(10 * earthSpin * 1.3));
+    assert.deepEqual(scene.meshes[1].matrix, scene.meshes[0].matrix);
     assert.deepEqual(scene.meshes[1].position, [0, 0, 0]);
     assert.equal(scene.meshes[1].surface, surface('clouds'));
     assert.equal(scene.glows.length, 2);

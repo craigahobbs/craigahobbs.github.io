@@ -519,8 +519,8 @@ export const filmModel = {
                 {'at': 4, 'duration': 4, 'speaker': 'CAPCOM', 'text': 'Bubble stable. Mass at 0.1 percent.'},
                 {'at': 8.5, 'duration': 4, 'speaker': 'FIDO', 'text': 'Velocity {velocity} c and climbing.'},
                 {'at': 13, 'duration': 3.5, 'speaker': 'Surgeon', 'text': 'Crew time runs {gamma} times slower.'},
-                {'at': 16.5, 'duration': 1.5, 'speaker': 'Flight', 'text': 'Stand by for cutoff.'},
-                {'at': 18, 'duration': 2, 'speaker': 'Pilot', 'text': 'Main drive cutoff.'},
+                {'at': 16.5, 'duration': 1.5, 'speaker': 'Flight', 'text': 'Stand by for cut off.'},
+                {'at': 18, 'duration': 2, 'speaker': 'Pilot', 'text': 'Main drive cut off.'},
                 {'at': 20, 'duration': 2, 'speaker': 'Commander', 'text': 'Begin the flip.'},
                 {'at': 23, 'duration': 3, 'speaker': 'Field', 'emotion': 'fearful', 'text': 'Field fluctuating! Bubble at ninety percent!'},
                 {'at': 26, 'duration': 1, 'speaker': 'Commander', 'emotion': 'soft', 'text': 'Steady...'},
@@ -583,14 +583,14 @@ export const filmModel = {
             'title': 'α Centauri',
             'shots': [
                 {
+                    'duration': 9, 'framing': 'establishing', 'set': 'alphaWide', 'fadeIn': 0.5,
+                    'camera': {'move': 'dolly', 'eye': [70, 34, 100], 'eyeEnd': [30, 38, 112], 'target': [0, 0, 0], 'targetEnd': [8, 0, 0]}
+                },
+                {
                     'duration': 9, 'framing': 'overTheShoulder', 'set': 'alphaClose', 'fadeIn': 0.5,
                     'camera': {
                         'move': 'dolly', 'eye': [26, 10, 30], 'eyeEnd': [17, 7, 23], 'target': [-5, -4, -9], 'targetEnd': [-4, -3, -8]
                     }
-                },
-                {
-                    'duration': 9, 'framing': 'establishing', 'set': 'alphaWide', 'fadeIn': 0.5,
-                    'camera': {'move': 'dolly', 'eye': [70, 34, 100], 'eyeEnd': [30, 38, 112], 'target': [0, 0, 0], 'targetEnd': [8, 0, 0]}
                 },
                 {
                     'duration': 7, 'framing': 'closeUp', 'set': 'alphaClose', 'fadeIn': 0.5,
@@ -641,7 +641,7 @@ export const filmModel = {
                 {'at': 8.5, 'duration': 4.5, 'speaker': 'Surgeon', 'text': 'Crew healthy after {crewYears} years.'},
                 {'at': 13.5, 'duration': 2.5, 'speaker': 'Pilot', 'text': 'Approaching midpoint.'},
                 {'at': 16.5, 'duration': 1.5, 'speaker': 'Flight', 'text': 'Turnover for home.'},
-                {'at': 18, 'duration': 2, 'speaker': 'Pilot', 'text': 'Main drive cutoff.'},
+                {'at': 18, 'duration': 2, 'speaker': 'Pilot', 'text': 'Main drive cut off.'},
                 {'at': 20, 'duration': 2, 'speaker': 'Commander', 'text': 'Flip her around.'},
                 {'at': 24, 'duration': 3, 'speaker': 'FIDO', 'text': 'Flip complete in three... two... one.'},
                 {'at': 27.2, 'duration': 1, 'speaker': 'Pilot', 'text': 'Reignition.'},
@@ -1094,11 +1094,11 @@ function filmAlpha(frame, quality, levelMeshes) {
     sceneAddSun(scene, [0.25, 0.3, 0.92], 0.4, 'starB', alphaBCore, 'α Centauri B');
 
     // The planet and its rings - on the close-up set, the planet is tilted toward the camera, so that its equatorial
-    // bands and its great storm fill the sky
+    // bands and its great storm fill the sky (the storm turns into view behind the ship as the Pilot remarks on it)
     const close = frame.set === 'alphaClose';
     const planetRadius = close ? 2000 : giantRadius;
     const planetCenter = close ? [-500, -1500, -1900] : [0, 0, 0];
-    const planetSpin = matRotY(frame.sceneTime * 0.02 + (close ? -2.1 : 0));
+    const planetSpin = matRotY(frame.sceneTime * 0.02 + (close ? -2.3 : 0));
     const planetRotation = close ? matMul(matRotX(-1.1), planetSpin) : planetSpin;
     filmAddGiant(scene, levelMeshes, planetRotation, planetRadius, planetCenter);
     if (!close) {

@@ -103,7 +103,7 @@ export function viewerScene(view, level) {
 
 
 /**
- * Add the Earth, its clouds, and its atmosphere to a scene
+ * Add the Earth, its clouds (turning with it), and its atmosphere to a scene
  *
  * @param {module:lib/scene~Scene} scene - The scene
  * @param {Object} levelMeshes - The detail level's meshes
@@ -112,11 +112,11 @@ export function viewerScene(view, level) {
  * @param {number} [radius] - The Earth's radius (the default is its display radius)
  */
 export function sceneAddEarth(scene, levelMeshes, position, time, radius = earthDisplayRadius) {
-    const scale = radius / earthDisplayRadius;
+    const matrix = matScale(matRotY(time * earthSpin), radius / earthDisplayRadius);
     sceneAddGlow(scene, position, radius * 1.13, 'atmosphere', -radius);
-    sceneAddMesh(scene, levelMeshes.earth, matScale(matRotY(time * earthSpin), scale), position, surface('earth'));
+    sceneAddMesh(scene, levelMeshes.earth, matrix, position, surface('earth'));
     if (levelMeshes.clouds !== null) {
-        sceneAddMesh(scene, levelMeshes.clouds, matScale(matRotY(time * earthSpin * 1.3), scale), position, surface('clouds'));
+        sceneAddMesh(scene, levelMeshes.clouds, matrix, position, surface('clouds'));
     }
     sceneAddGlow(scene, position, radius * 1.02, 'haze', radius * 0.98);
 }

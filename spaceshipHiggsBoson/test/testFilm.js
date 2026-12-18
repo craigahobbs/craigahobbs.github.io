@@ -3,17 +3,18 @@
 
 import {accelG, alphaCentauriLy, earthRadiusKm, mission, orbitAltitudeKm, shipName} from '../lib/physics.js';
 import {accentColor, fontFamily, textColor, textDim} from '../lib/style.js';
+import {cameraToWorld, projectPoint, spherePoint} from '../lib/scene.js';
 import {
-    deg, facingMatrix, matApply, matMul, matRotX, matRotY, matRotZ, matScale, vecAdd, vecLength, vecNormalize, vecScale, vecSub
+    deg, facingMatrix, matApply, matMul, matRotX, matRotY, matRotZ, matScale, vecAdd, vecDot, vecLength, vecNormalize, vecScale,
+    vecSub
 } from '../lib/math3d.js';
 import {
     filmBilling, filmChapterTime, filmCredits, filmHud, filmLetterboxTop, filmModel, filmScene, filmSetNames, filmShipDrive,
     filmTelemetry, filmTime, filmVariables, filmVoices, filmVoyageState, reel, shipPortraitScene, voiceActorName
 } from '../lib/film.js';
-import {landField, smoothstep, surface} from '../lib/surfaces.js';
+import {giantStorm, landField, smoothstep, surface} from '../lib/surfaces.js';
 import {meshes, stars} from '../lib/models.js';
 import {strict as assert} from 'node:assert';
-import {cameraToWorld} from '../lib/scene.js';
 import {cinemaFrame} from '../lib/cinema.js';
 import {mockContext2D} from './mocks.js';
 import {soundEffects} from '../lib/audio.js';
@@ -568,7 +569,7 @@ test('filmShipDrive', () => {
 
 
 test('filmScene, α Centauri close-up', () => {
-    const frame = frameAt(162);
+    const frame = frameAt(171);
     const scene = filmScene(frame, 0);
 
     // Under two suns
@@ -579,7 +580,7 @@ test('filmScene, α Centauri close-up', () => {
     // The gas giant fills the sky below - tilted toward the camera, turning, with its tilted rings
     assert.deepEqual(meshNames(scene, 0), ['globe', 'giantRings', 'ship']);
     assert.deepEqual(scene.meshes[0].position, [-500, -1500, -1900]);
-    const planetRotation = matMul(matRotX(-1.1), matRotY(2 * 0.02 - 2.1));
+    const planetRotation = matMul(matRotX(-1.1), matRotY(11 * 0.02 - 2.3));
     assertNear(scene.meshes[0].matrix, matScale(planetRotation, 2000));
     assertNear(scene.meshes[1].matrix, matScale(matMul(matRotX(0.35), planetRotation), 2000));
     assert.equal(scene.meshes[0].surface, surface('giant'));
@@ -592,14 +593,31 @@ test('filmScene, α Centauri close-up', () => {
 });
 
 
+test('filmScene, α Centauri storm', () => {
+    // The gas giant's great storm is in view - facing the camera, and in the frame - while the Pilot remarks on it
+    const ixScene = filmModel.scenes.findIndex((scene) => scene.name === 'alpha');
+    const line = filmModel.scenes[ixScene].dialogue.find((dialogue) => dialogue.text.includes('storm'));
+    const [stormLat, stormLon] = giantStorm;
+    for (let lineTime = 0; lineTime <= line.duration; lineTime += 0.5) {
+        const frame = frameAt(reel.scenes[ixScene].start + line.at + lineTime);
+        assert.equal(frame.set, 'alphaClose');
+        const globe = filmScene(frame, 0).meshes.find((mesh) => mesh.surface === surface('giant'));
+        const storm = vecAdd(matApply(globe.matrix, spherePoint([0, 0, 0], 1, stormLat, stormLon)), globe.position);
+        assert.ok(vecDot(vecSub(storm, globe.position), vecSub(frame.camera.eye, storm)) > 0);
+        const [stormX, stormY] = projectPoint(frame.camera, 960, 540, storm);
+        assert.ok(stormX > 0 && stormX < 960 && stormY > filmLetterboxTop && stormY < 540 - filmLetterboxTop, `${stormX}, ${stormY}`);
+    }
+});
+
+
 test('filmScene, α Centauri wide', () => {
-    const frame = frameAt(172);
+    const frame = frameAt(164);
     const scene = filmScene(frame, 0);
 
     // The gas giant and the enlarged ship in orbit
     assert.deepEqual(meshNames(scene, 0), ['globe', 'giantRings', 'ship']);
     assert.deepEqual(scene.meshes[0].position, [0, 0, 0]);
-    assertNear(scene.meshes[0].matrix, matScale(matRotY(12 * 0.02), 30));
+    assertNear(scene.meshes[0].matrix, matScale(matRotY(4 * 0.02), 30));
     const {ship} = frame.actors;
     assertNear(scene.meshes[2].matrix, matScale(facingMatrix(ship.facing), 0.15));
     assert.deepEqual(scene.labels.map((label) => label.text), [
