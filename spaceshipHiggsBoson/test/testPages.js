@@ -133,7 +133,7 @@ test('storyboardPage', () => {
     const page = pageRender(window, storyboardPage(stills, 1000, (time) => plays.push(time)));
     assert.equal(
         page.querySelector('p').textContent,
-        'The film, shot by shot - 35 shots in 10 scenes, 5:48. Click a still to play the film from its shot.'
+        'The film, shot by shot - 38 shots in 11 scenes, 6:20. Click a still to play the film from its shot.'
     );
 
     // Each scene's heading and its row of shots
@@ -144,17 +144,18 @@ test('storyboardPage', () => {
         '4. Outbound (1:16)',
         '5. Arrival (2:00)',
         '6. α Centauri (2:40)',
-        '7. Homeward (3:12)',
-        '8. Earthrise (3:56)',
-        '9. Home (4:52)',
-        '10. The End (5:16)'
+        '7. The Survey (2:56)',
+        '8. Homeward (3:36)',
+        '9. Earthrise (4:28)',
+        '10. Home (5:24)',
+        '11. The End (5:48)'
     ]);
-    assert.deepEqual([...page.querySelectorAll('.panels')].map((row) => row.children.length), [1, 5, 4, 5, 3, 4, 5, 4, 3, 1]);
+    assert.deepEqual([...page.querySelectorAll('.panels')].map((row) => row.children.length), [1, 5, 4, 5, 3, 2, 4, 6, 4, 3, 1]);
 
     // Each shot's still - at the middle of the shot
     const panels = [...page.querySelectorAll('.panel')];
-    assert.equal(panels.length, 35);
-    assert.equal(callsNamed(stills.renderer.gl, 'viewport').length, 35);
+    assert.equal(panels.length, 38);
+    assert.equal(callsNamed(stills.renderer.gl, 'viewport').length, 38);
     for (const panel of panels) {
         assert.equal(panel.getAttribute('style'), 'width: 320px;');
         const still = panel.querySelector('.picture > .still');
@@ -193,24 +194,29 @@ test('storyboardPage', () => {
         'Sound: ignition, drive, field',
         'Music: outbound'
     ]);
-    assert.deepEqual(panelNotes(panels[29]), [
-        'Shot 8.3 · 4:24 · 14 s',
-        'Wide shot · Over the Moon',
+    assert.deepEqual(panelNotes(panels[20]), [
+        'Shot 7.1 · 2:56 · 10 s',
+        'Wide shot · α Centauri Ab, wide, month2',
+        'Dolly, ease in and out, fade in 1 s, fade out 0.8 s',
+        'SCIENCE: Month two. Probes are down on three moons.',
+        'Music: survey'
+    ]);
+    assert.deepEqual(panelNotes(panels[32]), [
+        'Shot 9.3 · 4:56 · 14 s',
+        'Wide shot · Approaching Earth',
         'Dolly, ease in and out, lens 2x, fade in 0.5 s',
         'PILOT (soft): Earthrise.',
         'CAPCOM (happy): Scalar Dawn, we have you again.',
         'Sound: static, static, quindar'
     ]);
-    assert.deepEqual(panelNotes(panels[33]), [
-        'Shot 9.3 · 5:08 · 8 s',
+    assert.deepEqual(panelNotes(panels[36]), [
+        'Shot 10.3 · 5:40 · 8 s',
         'Wide shot · Earth orbit, close, sunrise',
         'Dolly, ease in and out, fade in 0.5 s, fade out 1.5 s',
         'NARRATOR: For all of human history, we lived under one sun.',
         'NARRATOR: Now, a few of us have seen two.'
     ]);
-    assert.deepEqual(
-        panelNotes(panels[34]), ['Shot 10.1 · 5:16 · 32 s', 'Wide shot · The stars', 'Orbit, linear, fade out 2 s', 'Music: end']
-    );
+    assert.deepEqual(panelNotes(panels[37]), ['Shot 11.1 · 5:48 · 32 s', 'Wide shot · The stars', 'Orbit, linear', 'Music: end']);
 
     // A line of dialogue - its speaker (and emotion) in bold, and its text in italics
     assert.equal(
@@ -220,8 +226,8 @@ test('storyboardPage', () => {
 
     // Click a still to play the film from its shot
     panels[1].querySelector('.still').click();
-    panels[34].querySelector('.still').click();
-    assert.deepEqual(plays, [16, 316]);
+    panels[37].querySelector('.still').click();
+    assert.deepEqual(plays, [16, 348]);
 });
 
 
@@ -237,17 +243,16 @@ test('storyboardPage, narrow', () => {
 
 test('storyboardPage, lens', () => {
     // The film's shots are filmed at the normal lens - zoom the last shot's
-    const shotCamera = reel.film.scenes[9].shots[0].camera;
+    const shotCamera = reel.film.scenes[10].shots[0].camera;
     shotCamera.lens = 2;
     try {
         const window = windowNew();
         const page = pageRender(window, storyboardPage(new Stills(window), 1000, () => null));
         const panels = [...page.querySelectorAll('.panel')];
         assert.deepEqual(
-            panelNotes(panels[34]),
-            ['Shot 10.1 · 5:16 · 32 s', 'Wide shot · The stars', 'Orbit, linear, lens 2x, fade out 2 s', 'Music: end']
+            panelNotes(panels[37]), ['Shot 11.1 · 5:48 · 32 s', 'Wide shot · The stars', 'Orbit, linear, lens 2x', 'Music: end']
         );
-        assert.equal(panelNotes(panels[33])[2], 'Dolly, ease in and out, fade in 0.5 s, fade out 1.5 s');
+        assert.equal(panelNotes(panels[36])[2], 'Dolly, ease in and out, fade in 0.5 s, fade out 1.5 s');
     } finally {
         delete shotCamera.lens;
     }
@@ -267,7 +272,7 @@ test('castPage', () => {
     assert.deepEqual(panelNotes(starring.children[0]), [
         'ISV Scalar Dawn',
         "As herself - humanity's first starship",
-        'Scenes: Construction, Countdown, Outbound, Arrival, α Centauri, Homeward, Earthrise, Home',
+        'Scenes: Construction, Countdown, Outbound, Arrival, α Centauri, The Survey, Homeward, Earthrise, Home',
         'Beats: assemble, power, bubble, ignite, cutoff, turnover, fluctuate, reignite, shutdown, about, misfire'
     ]);
 
@@ -279,18 +284,18 @@ test('castPage', () => {
         ['Tug', 'Tug pilot, Earth orbit', 'Michael', '2', 'Construction'],
         ['Engineer', 'Construction engineer, Earth orbit', 'Robert', '3', 'Construction'],
         [
-            'Commander', 'Mission commander, ISV Scalar Dawn', 'Helen', '15',
-            'Construction, Countdown, Outbound, Arrival, α Centauri, Homeward, Earthrise, Home'
+            'Commander', 'Mission commander, ISV Scalar Dawn', 'Helen', '16',
+            'Construction, Countdown, Outbound, Arrival, α Centauri, The Survey, Homeward, Earthrise, Home'
         ],
         ['Flight', 'Flight director, Mission Control', 'James', '6', 'Countdown, Outbound, Homeward'],
-        ['Collider', 'Higgs factory ring controller, Mission Control', 'Kate', '2', 'Countdown, Homeward'],
-        ['FIDO', 'Flight dynamics officer, Mission Control', 'David', '7', 'Countdown, Outbound, Homeward, Earthrise'],
+        ['Collider', 'Higgs factory ring controller, Mission Control', 'Kate', '3', 'Countdown, Homeward'],
+        ['FIDO', 'Flight dynamics officer, Mission Control', 'David', '8', 'Countdown, Outbound, Homeward, Earthrise'],
         ['Field', 'Field modulator officer, Mission Control', 'Thomas', '5', 'Countdown, Outbound, Earthrise'],
         ['Surgeon', 'Flight surgeon, Mission Control', 'Grace', '3', 'Countdown, Outbound, Homeward'],
         ['Launch', 'Launch control, Mission Control', 'Michael', '6', 'Countdown, Outbound'],
         ['CAPCOM', 'Capsule communicator, Mission Control', 'Sarah', '7', 'Outbound, α Centauri, Homeward, Earthrise, Home'],
-        ['Pilot', 'Pilot, ISV Scalar Dawn', 'Mary', '14', 'Outbound, Arrival, α Centauri, Homeward, Earthrise'],
-        ['Science', 'Science officer, ISV Scalar Dawn', 'Amy', '5', 'Arrival, α Centauri, Earthrise']
+        ['Pilot', 'Pilot, ISV Scalar Dawn', 'Mary', '15', 'Outbound, Arrival, α Centauri, The Survey, Homeward, Earthrise'],
+        ['Science', 'Science officer, ISV Scalar Dawn', 'Amy', '5', 'Arrival, The Survey, Earthrise']
     ]);
 
     // The locations - each set, and the scenes filmed on it
@@ -299,21 +304,20 @@ test('castPage', () => {
         ['Earth orbit, wide', 'Scenes: Construction, Home'],
         ['Interstellar space', 'Scenes: Outbound, Homeward'],
         ['Approaching α Centauri Ab', 'Scenes: Arrival'],
-        ['α Centauri Ab, wide', 'Scenes: α Centauri'],
-        ['α Centauri Ab, close', 'Scenes: α Centauri'],
+        ['α Centauri Ab, wide', 'Scenes: α Centauri, The Survey'],
+        ['α Centauri Ab, close', 'Scenes: α Centauri, The Survey'],
         ['Approaching Earth', 'Scenes: Earthrise'],
-        ['Over the Moon', 'Scenes: Earthrise'],
         ['The stars', 'Scenes: The End']
     ]);
 
     // The portrait and the location stills
     const canvases = [...page.querySelectorAll('.panel > .picture > canvas')];
-    assert.equal(canvases.length, 10);
+    assert.equal(canvases.length, 9);
     for (const canvas of canvases) {
         assert.equal(canvas.style.width, '320px');
         assert.equal(canvas.style.height, '180px');
     }
-    assert.equal(callsNamed(stills.renderer.gl, 'viewport').length, 10);
+    assert.equal(callsNamed(stills.renderer.gl, 'viewport').length, 9);
 });
 
 

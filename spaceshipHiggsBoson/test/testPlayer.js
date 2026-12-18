@@ -395,7 +395,7 @@ test('FilmPlayer.tick, no music', () => {
 
 test('FilmPlayer.tick, end', () => {
     const {player, output, calls} = playerNew();
-    player.seek(347);
+    player.seek(379);
     player.play();
     assert.deepEqual(tickAt(player, calls, 0), [['music.play', 'end', 31, 0]]);
 

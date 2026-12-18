@@ -321,14 +321,12 @@ bpm: 60
 beatsPerBar: 4
 stepsPerBeat: 2
 
-In orbit over a gas giant, under two suns - a pad holds open chords, a celesta floats a falling motif, and a
-choir enters at the survey's height.
+In orbit over a gas giant, under two suns - a pad holds open chords, and a celesta floats a falling motif.
 
 ## Voices
 pad: synthPad 0.4
 celesta: celesta 0.8
 harp: harp 0.4
-choir: choir 0.3
 
 ## orbit
 chords: Fmaj7 | Fmaj7 | Bbmaj7 | Bbmaj7
@@ -339,19 +337,65 @@ celesta: . .  C6 -  A5 -  E5 -
        | - -  - -  . .  . .
 harp @F2: root -  - -  fifth -  octave -
 
-## survey
-chords: Dm9 | Dm9 | Bbmaj7 | C
-pad @F3: chord -  - -  - -  - -
-celesta: . .  E6 -  C6 -  A5 -
-       | - -  - -  . .  F5 -
-       | D6 -  - -  A5 -  - -
-       | G5 -  - -  - -  - .
-harp @F2: root -  - -  fifth -  octave -
-choir @F3: chord -  - -  - -  - -
-
 ## Form
 orbit soft
-survey medium
+`,
+
+    'survey': `\
+# Song: Two Shadows
+genre: Ambient
+bpm: 72
+beatsPerBar: 4
+stepsPerBeat: 2
+
+The months in orbit - a harp's ostinato turns like the passing days under a pad, and each month adds a voice: the
+celesta's falling motif returns, then a choir, then the strings, until the survey is complete, coming to rest on the
+dominant of the voyage home.
+
+## Voices
+pad: synthPad 0.4
+harp: harp 0.45
+celesta: celesta 0.75
+choir: choir 0.3
+strings: strings 0.35
+
+## month2
+chords: Fmaj7 | Dm7 | Bbmaj7
+pad @F3: chord -  - -  - -  - -
+harp @F2: chord1 chord2  chord3 octave  chord3 chord2  chord1 chord2
+
+## month4
+chords: Gm7 | C | Fmaj7
+pad @F3: chord -  - -  - -  - -
+harp @F2: chord1 chord2  chord3 octave  chord3 chord2  chord1 chord2
+celesta: . .  D6 -  Bb5 -  F5 -
+       | E5 -  - -  . .  . .
+       | . .  C6 -  A5 -  E5 -
+
+## month5
+chords: Dm9 | Bbmaj7 | Fmaj7
+pad @F3: chord -  - -  - -  - -
+harp @F2: chord1 chord2  chord3 octave  chord3 chord2  chord1 chord2
+celesta: . .  E6 -  C6 -  A5 -
+       | D6 -  - -  A5 -  F5 -
+       | C6 -  - -  - -  . .
+choir @F3: chord -  - -  - -  - -
+
+## month6
+chords: Bbmaj7 | Gm7 | C
+pad @F3: chord -  - -  - -  - -
+harp @F2: chord1 chord2  chord3 octave  chord3 chord2  chord1 chord2
+celesta: . .  D6 -  A5 -  F5 -
+       | . .  D6 -  Bb5 -  G5 -
+       | E5 -  - -  - -  - .
+choir @F3: chord -  - -  - -  - -
+strings @F3: chord -  - -  chord -  - -
+
+## Form
+month2 soft
+month4 soft
+month5 medium
+month6 medium
 `,
 
     'homeward': `\
@@ -363,8 +407,8 @@ stepsPerBeat: 2
 
 The ship turns for home - the theme returns in F major, hopeful, over the string ostinato and the choir. At the
 midpoint the drive cuts out, and the flip's pulse and ticking clock return. The relight fails - the music stops on
-a held, dark chord over the timpani's heartbeat - until the drive catches, and the brass and the choir carry the
-theme home in triumph.
+a held, dark chord over the timpani's heartbeat, the cello sinking and the clock ticking slower - and fails again,
+the heartbeat quickening, until the drive catches, and the brass and the choir carry the theme home in triumph.
 
 ## Voices
 strings: strings 0.45
@@ -412,11 +456,18 @@ timpani @C2: root . . .  root . . .
 clock: woodblock .  woodblock .  woodblock .  woodblock .
 
 ## misfire
-chords: Bbm | A
+chords: Bbm | A | Bbm | Gm | Bbm | A
 strings @D3: chord - - -  - - - -
+cello: Bb2 - - -  - - - -
+     | A2 - - -  - - - -
+     | Bb2 - - -  Ab2 - - -
+     | G2 - - -  - - - -
+     | Bb2 - - -  C3 - Db3 -
+     | E3 - - -  - - - -
 choir @D4: chord - - -  - - - -
 timpani @C2: root . . .  root . root .
 timpani.last: root root  root root  root root  root root
+clock: woodblock . . .  woodblock . . .
 
 ## braking
 chords: F | C | Dm | Bb | C | C
@@ -582,8 +633,8 @@ bpm: 120
 beatsPerBar: 4
 stepsPerBeat: 2
 
-The end titles - the theme's last statement, resolving at last to D major, then the theme in D major over the harp
-as the credits roll, and the full orchestra's close on a held D major chord.
+The end - the theme's last statement, resolving at last to D major, as the credits begin to roll, then the theme in
+D major over the harp, and the full orchestra's close on a held D major chord under the film's title.
 
 ## Voices
 strings: strings 0.45

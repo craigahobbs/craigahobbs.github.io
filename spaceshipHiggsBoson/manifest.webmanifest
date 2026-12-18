@@ -1,0 +1,15 @@
+{
+    "name": "Spaceship Higgs-Boson",
+    "short_name": "Higgs-Boson",
+    "description": "A simulation of a spaceship powered by a Higgs-Boson drive",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "any",
+    "background_color": "#05070f",
+    "theme_color": "#05070f",
+    "icons": [
+        {"src": "icon-180.png", "sizes": "180x180", "type": "image/png"},
+        {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+    ]
+}

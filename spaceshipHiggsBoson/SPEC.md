@@ -13,14 +13,19 @@ The application's pages:
   aloud (PicoVox) - Mission Control's and the tug's voices over the radio - with optional closed captions, and it has
   a score (picosong), sound effects, and end credits, like a real movie. Its controls are a video player's: a timeline
   to scrub, with chapter marks and a tip of the time and chapter; play, chapter, mute, volume, captions, detail, VR,
-  and full screen controls that show their state; the time; and the usual keys. They fade while the film plays. Its
-  sound plays on a phone in silent mode, as a video's does. The film's sound effects - the drive, the
+  and full screen controls that show their state; the time; and the usual keys. They fade while the film plays. On a
+  phone, the page fits the screen without scrolling, and full screen fills the browser's window where the browser has
+  no full screen (an iPhone) - and the site adds to the Home Screen as a full-screen app. Its sound plays on a phone in
+  silent mode, as a video's does. The film's sound effects - the drive, the
   bubble's hum, the thrusters, the docking - are synthesized from a general sound-effect model that a film can use
   for any context (explosions, clatter, machines, weather). The ship is detailed, and tugs assemble it in orbit. Its
-  turnovers are suspenseful - the drive cuts off, the ship flips on its thrusters, and its bubble falters. Its
-  arrivals are drawn out, a good time to look around - the drive shuts down, the ship turns about, and its
-  destination grows from a point of light to a globe that fills the sky, to scale. Coming home, the Earth and the Moon
-  come into view, the ship passes behind the Moon, and the Earth rises over its edge, with a score to match. Its
+  turnovers are suspenseful - the drive cuts off, the ship flips on its thrusters, and its bubble falters - and coming
+  home, the drive fails to relight, twice, and its ring dims until it catches. Its arrivals are drawn out, a good time
+  to look around - the drive shuts down, the ship turns about, and its destination grows from a point of light to a
+  globe that fills the sky, to scale. The months in orbit at Alpha Centauri are a montage - a shot each month, from a
+  new place, with a time card, as the suns move through the sky and the moons along their orbits. Coming home, the
+  Moon grows ahead, the ship passes behind it and low over it, and the Earth rises over its edge, with a score to
+  match. The end credits roll, and the film ends on its title, "The End", and a button to watch it again. Its
   planets are textured - continents, seas, ice, clouds, city lights, the Moon's maria and craters, and a gas giant's
   bands, storm, and rings - under the Milky Way. Drag the film to look around from the director's camera. With a VR
   headset, enter VR to watch it from inside the scene, at the director's camera, comfortably (no turning, level

@@ -365,6 +365,9 @@ enum CinemaTitleStyle
     # role and its name, separated by " | "), or blank
     roll
 
+    # A time card - when the shot takes place (e.g., "Month 2"), at the picture's top left
+    time
+
 
 # A sound cue
 struct CinemaSound
@@ -1101,8 +1104,8 @@ export function cinemaOverlay(ctx, frame, width, height, options) {
         ctx.fillRect(0, height - barBottom, width, barBottom);
     }
 
-    // The titles - chapter cards below the top bar, the main title, subtitle, and credit stacked mid-frame, and the end
-    // credits rolling up the frame
+    // The titles - chapter cards below the top bar, the main title, subtitle, and credit stacked mid-frame, the end
+    // credits rolling up the frame, and time cards at the top left
     const text = (value, textX, textY, size, fill, bold, align = 'center') => {
         drawText(ctx, value, textX, textY, {'font': fontFamily, size, fill, bold, align});
     };
@@ -1116,6 +1119,8 @@ export function cinemaOverlay(ctx, frame, width, height, options) {
             text(title.text.toUpperCase(), width / 2, titleY, Math.min(wide ? 48 : 28, width / 15), textColor, true);
         } else if (title.style === 'subtitle') {
             text(title.text.toUpperCase(), width / 2, titleY + 38, Math.min(wide ? 18 : 14, width / 24), accentColor, true);
+        } else if (title.style === 'time') {
+            text(title.text.toUpperCase(), wide ? 32 : 16, barTop + (wide ? 40 : 28), wide ? 18 : 13, accentColor, true, 'start');
         } else if (title.style === 'roll') {
             // The roll rises from below the picture (between the letterbox bars) until its last line is above it
             const rollSize = wide ? 18 : 13;

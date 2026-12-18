@@ -14,10 +14,13 @@
  * - alphaApproach - the ship at the origin, arriving at Alpha Centauri Ab, which grows from a point of light to a
  *   ringed globe that fills the sky, under Alpha Centauri A and B
  * - alphaClose - the ship at the origin over the gas giant Alpha Centauri Ab, which fills the sky
- * - alphaWide - Alpha Centauri Ab at the origin, with the ship (enlarged) in orbit
+ * - alphaWide - Alpha Centauri Ab at the origin, with its moons, and with the ship (enlarged) in orbit
+ *
+ *   The Alpha Centauri sets' lighting setups are the months in orbit - "month2", "month4", "month5", and "month6" - as
+ *   the suns turn and the moons move. Without one, it's the month of the ship's arrival.
  * - earthApproach - the ship at the origin, arriving home - the Earth grows from a point of light to a globe that
- *   fills the sky, the Moon beside it
- * - moonFlyby - the ship at the origin, passing over the Moon as the Earth rises over its edge
+ *   fills the sky. The Moon, beside it, grows and passes in front of it, the ship passes low over the Moon as the
+ *   Earth rises over its edge, and the Earth fills the sky.
  * - end - the stars
  *
  * The approach sets are to scale (a set unit is 10 m), and their far bodies are drawn nearer and smaller, so that
@@ -26,8 +29,9 @@
  * The ship's beats are "assemble" (its modules fly in on tugs and dock), "power" (it powers up), "bubble" (the
  * mass-suppression bubble forms), "ignite" (the drive fires), "cutoff" (the drive cuts off at the voyage's midpoint),
  * "turnover" (the ship flips to decelerate), "fluctuate" (the bubble's field fluctuates), "misfire" (the drive fails to
- * relight), "reignite" (the drive relights), "shutdown" (the drive shuts down at the voyage's end, and the bubble
- * collapses), and "about" (the ship turns slowly about, to face its destination).
+ * relight, and its ring's luminosity drops until it does), "reignite" (the drive relights), "shutdown" (the drive shuts
+ * down at the voyage's end, and the bubble collapses), and "about" (the ship turns slowly about, to face its
+ * destination).
  *
  * @module lib/film
  */
@@ -100,6 +104,7 @@ const flipSeconds = 5;
 const puffSeconds = 0.8;
 const fluctuateSeconds = 3.5;
 const misfireSeconds = 1.5;
+const falterSeconds = 2.5;
 
 
 // The ship's turns, and how long each takes, in seconds - its flip at the voyage's midpoint, and its slow turn about,
@@ -112,10 +117,12 @@ const constructionBeats = [{'at': 0, 'name': 'assemble'}, {'at': 33, 'name': 'po
 
 
 // The voyages' timelines - the drive cuts off at the midpoint, the ship flips, and the drive relights. Outbound, the
-// bubble's field fluctuates during the flip; homeward, the drive's first relight misfires.
+// bubble's field fluctuates during the flip; homeward, the drive's first relight misfires, its ring is cycled, and
+// its second misfires too, before it catches.
 const voyageCutoff = 18;
 const voyageFlip = 22;
-const voyageRelight = {'outbound': 28.2, 'homeward': 32.2};
+const voyageRelight = {'outbound': 28.2, 'homeward': 40.2};
+const voyageMisfires = [28, 37];
 
 
 // The ship's blocking - on its mark at the origin, or in orbit on a wide set (enlarged)
@@ -123,6 +130,33 @@ const shipOnMark = {'type': 'mark'};
 const shipInEarthOrbit = {'type': 'orbit', 'center': [0, 0, 0], 'radius': wideOrbitRadius, 'period': 32};
 const shipInGiantOrbit = {'type': 'orbit', 'center': [0, 0, 0], 'radius': giantOrbitRadius, 'period': 20, 'inclination': -28.65};
 const shipEnlarged = `${shipName} (enlarged)`;
+
+
+// The gas giant's rings' tilt, and its moons - each [its orbit's radius, its radius, its phase (radians), its period
+// (months)], in the rings' plane, where they are at a month in orbit
+const giantRingTilt = 0.35;
+const giantMoons = [[50, 1.4, 0.4, 1.3], [68, 2.2, 2, 2.2], [92, 1.1, 4.1, 3.6]];
+function giantMoonPosition([orbitRadius, , phase, period], months) {
+    const angle = phase + 2 * Math.PI * months / period;
+    return matApply(matRotX(giantRingTilt), [orbitRadius * Math.cos(angle), 0, -orbitRadius * Math.sin(angle)]);
+}
+
+
+// The Alpha Centauri sets' lighting setups - the months in orbit. The suns turn 30 degrees a month as the gas giant
+// orbits Alpha Centauri A, and its moons move in their orbits.
+const alphaMonths = {'month2': 2, 'month4': 4, 'month5': 5, 'month6': 6};
+
+
+// The survey's moon - the camera looks past it to the gas giant as the probes land
+const surveyMoon = giantMoonPosition(giantMoons[1], alphaMonths.month2);
+const surveyMoonSide = vecNormalize([surveyMoon[2], 0, -surveyMoon[0]]);
+
+
+// The ship at Alpha Centauri - on its mark over the gas giant, and in orbit about it (enlarged) on the wide set
+const alphaCast = [
+    {'name': 'ship', 'set': 'alphaClose', 'blocking': {'type': 'mark', 'facing': [Math.cos(0.4), 0, -Math.sin(0.4)]}},
+    {'name': 'ship', 'set': 'alphaWide', 'blocking': shipInGiantOrbit, 'scale': 0.15, 'label': shipEnlarged}
+];
 
 
 // The approaches - the ship arrives braking, its nozzle toward its destination. Its drive shuts down, its bubble
@@ -166,8 +200,8 @@ const voyageDeparture = {
 
 
 // The voyages' shots - the departure, then alongside the ship as it accelerates, close on the drive as it cuts off,
-// above the ship as it flips, and ahead past it to its destination as it brakes
-function voyageShots(departure, flipEnd) {
+// and above the ship as it flips, until the flip's shot ends - then the braking's shots
+function voyageShots(departure, flipEnd, braking) {
     return [
         departure,
         {
@@ -182,28 +216,34 @@ function voyageShots(departure, flipEnd) {
             'duration': flipEnd - voyageFlip, 'framing': 'medium', 'set': 'voyage',
             'camera': {'move': 'dolly', 'eye': [3, 15, 15], 'eyeEnd': [2, 12, 12], 'target': [0, 0, 0], 'targetEnd': [0, -0.5, 0]}
         },
-        {
-            'duration': 44 - flipEnd, 'framing': 'overTheShoulder', 'set': 'voyage', 'fadeIn': 0.5,
-            'camera': {'move': 'dolly', 'eye': [-17, 4, -11], 'eyeEnd': [-11, 2.5, -8], 'target': [8, 0, 0], 'targetEnd': [8, 0.5, 0]}
-        }
+        ...braking
     ];
+}
+
+
+// The voyages' braking shot, ahead past the ship to its destination
+function voyageBraking(duration) {
+    return {
+        duration, 'framing': 'overTheShoulder', 'set': 'voyage', 'fadeIn': 0.5,
+        'camera': {'move': 'dolly', 'eye': [-17, 4, -11], 'eyeEnd': [-11, 2.5, -8], 'target': [8, 0, 0], 'targetEnd': [8, 0.5, 0]}
+    };
 }
 
 
 // The voyages' sound - the drive fires, the bubble hums, the drive cuts off, and the thrusters puff as the ship
 // starts and stops its flip, and the drive relights
-function voyageSounds(relight) {
+function voyageSounds(relight, duration) {
     return [
         {'at': 0, 'sound': 'ignition'},
         {'at': 0, 'sound': 'drive', 'duration': voyageCutoff, 'volume': 0.8},
-        {'at': 0, 'sound': 'field', 'duration': 44, 'volume': 0.5},
+        {'at': 0, 'sound': 'field', duration, 'volume': 0.5},
         {'at': voyageCutoff, 'sound': 'cutoff'},
         {'at': voyageFlip, 'sound': 'thruster', 'pan': -0.5},
         {'at': voyageFlip + 0.3, 'sound': 'thruster', 'pan': 0.5},
         {'at': voyageFlip + flipSeconds - puffSeconds, 'sound': 'thruster', 'pan': 0.5},
         {'at': voyageFlip + flipSeconds - puffSeconds + 0.3, 'sound': 'thruster', 'pan': -0.5},
         {'at': relight, 'sound': 'ignition'},
-        {'at': relight, 'sound': 'drive', 'duration': 44 - relight, 'volume': 0.8}
+        {'at': relight, 'sound': 'drive', 'duration': duration - relight, 'volume': 0.8}
     ];
 }
 
@@ -505,7 +545,7 @@ export const filmModel = {
         {
             'name': 'outbound',
             'title': 'Outbound',
-            'shots': voyageShots(voyageDeparture, 30),
+            'shots': voyageShots(voyageDeparture, 30, [voyageBraking(14)]),
             'cast': [
                 {
                     'name': 'ship', 'blocking': shipOnMark, 'beats': [
@@ -531,7 +571,7 @@ export const filmModel = {
                 {'at': 39.5, 'duration': 4, 'speaker': 'FIDO', 'text': 'Final approach to Alpha Centauri.'}
             ],
             'sounds': [
-                ...voyageSounds(voyageRelight.outbound),
+                ...voyageSounds(voyageRelight.outbound, 44),
                 {'at': 23, 'sound': 'fluctuate', 'duration': fluctuateSeconds},
                 {'at': 23.2, 'sound': 'alarm', 'duration': 3, 'volume': 0.5},
                 {'at': 24.5, 'sound': 'creak', 'volume': 0.7}
@@ -583,55 +623,87 @@ export const filmModel = {
             'title': 'α Centauri',
             'shots': [
                 {
-                    'duration': 9, 'framing': 'establishing', 'set': 'alphaWide', 'fadeIn': 0.5,
+                    'duration': 8, 'framing': 'establishing', 'set': 'alphaWide', 'fadeIn': 0.5,
                     'camera': {'move': 'dolly', 'eye': [70, 34, 100], 'eyeEnd': [30, 38, 112], 'target': [0, 0, 0], 'targetEnd': [8, 0, 0]}
                 },
                 {
-                    'duration': 9, 'framing': 'overTheShoulder', 'set': 'alphaClose', 'fadeIn': 0.5,
+                    'duration': 8, 'framing': 'overTheShoulder', 'set': 'alphaClose', 'fadeIn': 0.5,
                     'camera': {
                         'move': 'dolly', 'eye': [26, 10, 30], 'eyeEnd': [17, 7, 23], 'target': [-5, -4, -9], 'targetEnd': [-4, -3, -8]
                     }
-                },
-                {
-                    'duration': 7, 'framing': 'closeUp', 'set': 'alphaClose', 'fadeIn': 0.5,
-                    'camera': {'move': 'dolly', 'eye': [9, 3, 9], 'eyeEnd': [7.5, 2.5, 8], 'target': [0, 0, 0], 'targetEnd': [-1, -0.5, -1]}
-                },
-                {
-                    'duration': 7, 'framing': 'wide', 'set': 'alphaWide', 'fadeIn': 0.5,
-                    'camera': {'move': 'dolly', 'eye': [104, 5, -66], 'eyeEnd': [84, 4, -92], 'target': [0, 6, 0], 'targetEnd': [0, 4, 0]}
                 }
             ],
-            'cast': [
-                {'name': 'ship', 'set': 'alphaClose', 'blocking': {'type': 'mark', 'facing': [Math.cos(0.4), 0, -Math.sin(0.4)]}},
-                {'name': 'ship', 'set': 'alphaWide', 'blocking': shipInGiantOrbit, 'scale': 0.15, 'label': shipEnlarged}
-            ],
+            'cast': alphaCast,
             'dialogue': [
                 {
                     'at': 0, 'duration': 5, 'speaker': 'CAPCOM',
                     'text': 'Arrived at Alpha Centauri - {earthLeg} years for us, {shipLeg} for them.'
                 },
-                {'at': 5.5, 'duration': 3.5, 'speaker': 'Commander', 'text': 'In orbit. Two suns in the sky.'},
+                {'at': 5.2, 'duration': 2.8, 'speaker': 'Commander', 'text': 'In orbit. Two suns in the sky.'},
                 {
-                    'at': 9.5, 'duration': 4, 'speaker': 'Pilot', 'emotion': 'soft',
+                    'at': 8.5, 'duration': 4, 'speaker': 'Pilot', 'emotion': 'soft',
                     'text': 'Look at that storm. It could swallow the Earth.'
-                },
-                {'at': 14, 'duration': 4, 'speaker': 'Science', 'text': 'Month two. Probes are down on three moons.'},
-                {'at': 18.5, 'duration': 4, 'speaker': 'Science', 'text': 'Month four. The first spectra are headed home.'},
-                {'at': 23, 'duration': 3, 'speaker': 'Pilot', 'emotion': 'soft', 'text': 'Two shadows on everything.'},
-                {'at': 27, 'duration': 4.5, 'speaker': 'Commander', 'text': 'Survey complete. Coming home.'}
+                }
             ],
             'sounds': [{'at': 0, 'sound': 'quindar'}],
             'music': [{'at': 0, 'cue': 'alpha'}]
         },
         {
+            'name': 'survey',
+            'title': 'The Survey',
+            'shots': [
+                {
+                    'duration': 10, 'framing': 'wide', 'set': 'alphaWide', 'lighting': 'month2', 'fadeIn': 1, 'fadeOut': 0.8,
+                    'camera': {
+                        'move': 'dolly', 'eye': vecAdd(vecScale(surveyMoon, 1.13), vecAdd(vecScale(surveyMoonSide, 7), [0, 3, 0])),
+                        'eyeEnd': vecAdd(vecScale(surveyMoon, 1.11), vecAdd(vecScale(surveyMoonSide, 5), [0, 2.5, 0])),
+                        'target': vecScale(surveyMoon, 0.55), 'targetEnd': vecScale(surveyMoon, 0.5)
+                    }
+                },
+                {
+                    'duration': 10, 'framing': 'closeUp', 'set': 'alphaClose', 'lighting': 'month4', 'fadeIn': 1, 'fadeOut': 0.8,
+                    'camera': {'move': 'dolly', 'eye': [9, 3, 9], 'eyeEnd': [7.5, 2.5, 8], 'target': [0, 0, 0], 'targetEnd': [-1, -0.5, -1]}
+                },
+                {
+                    'duration': 10, 'framing': 'medium', 'set': 'alphaClose', 'lighting': 'month5', 'fadeIn': 1, 'fadeOut': 0.8,
+                    'camera': {
+                        'move': 'dolly', 'eye': [4, -2.5, 14], 'eyeEnd': [3, -2, 12], 'target': [-3, 5, -16], 'targetEnd': [-3, 5.5, -16]
+                    }
+                },
+                {
+                    'duration': 10, 'framing': 'wide', 'set': 'alphaWide', 'lighting': 'month6', 'fadeIn': 1,
+                    'camera': {'move': 'dolly', 'eye': [104, 5, -66], 'eyeEnd': [84, 4, -92], 'target': [0, 6, 0], 'targetEnd': [0, 4, 0]}
+                }
+            ],
+            'cast': alphaCast,
+            'titles': ['Month 2', 'Month 4', 'Month 5', 'Month 6'].map(
+                (text, ixMonth) => ({'at': 10 * ixMonth + 0.8, 'duration': 4.2, 'style': 'time', text})
+            ),
+            'dialogue': [
+                {'at': 2.5, 'duration': 4, 'speaker': 'Science', 'text': 'Month two. Probes are down on three moons.'},
+                {'at': 12.5, 'duration': 4, 'speaker': 'Science', 'text': 'Month four. The first spectra are headed home.'},
+                {'at': 23, 'duration': 3, 'speaker': 'Pilot', 'emotion': 'soft', 'text': 'Two shadows on everything.'},
+                {'at': 32.5, 'duration': 4.5, 'speaker': 'Commander', 'text': 'Survey complete. Coming home.'}
+            ],
+            'music': [{'at': 0, 'cue': 'survey'}]
+        },
+        {
             'name': 'homeward',
             'title': 'Homeward',
-            'shots': voyageShots({...voyageDeparture, 'fadeIn': 0.5}, 33),
+            'shots': voyageShots({...voyageDeparture, 'fadeIn': 0.5}, 31, [
+                {
+                    'duration': 10, 'framing': 'insert', 'set': 'voyage',
+                    'camera': {
+                        'move': 'dolly', 'eye': [8.5, 2.5, 10.5], 'eyeEnd': [8, 2, 9], 'target': [5, 0, 0], 'targetEnd': [5.5, 0, 0]
+                    }
+                },
+                voyageBraking(11)
+            ]),
             'cast': [
                 {
                     'name': 'ship', 'blocking': shipOnMark, 'beats': [
                         {'at': 0, 'name': 'ignite'}, {'at': voyageCutoff, 'name': 'cutoff'}, {'at': voyageFlip, 'name': 'turnover'},
-                        {'at': 28, 'name': 'misfire'}, {'at': voyageRelight.homeward, 'name': 'reignite'}
+                        ...voyageMisfires.map((at) => ({at, 'name': 'misfire'})), {'at': voyageRelight.homeward, 'name': 'reignite'}
                     ]
                 }
             ],
@@ -649,17 +721,22 @@ export const filmModel = {
                     'at': 28.5, 'duration': 2.5, 'speaker': 'Collider', 'emotion': 'fearful',
                     'text': 'No ignition! Ring luminosity dropping!'
                 },
-                {'at': 31, 'duration': 1.2, 'speaker': 'Commander', 'emotion': 'shouting', 'text': 'Cycle the ring!'},
-                {'at': 32.2, 'duration': 1.2, 'speaker': 'Pilot', 'emotion': 'exclaim', 'text': 'Ignition!'},
-                {'at': 34, 'duration': 2.5, 'speaker': 'Flight', 'text': 'Braking for home.'},
-                {'at': 37, 'duration': 3, 'speaker': 'CAPCOM', 'emotion': 'happy', 'text': 'Earth says welcome back.'},
-                {'at': 40.5, 'duration': 3.5, 'speaker': 'FIDO', 'text': 'Final approach to Earth.'}
+                {'at': 31.2, 'duration': 1.2, 'speaker': 'Commander', 'emotion': 'shouting', 'text': 'Cycle the ring!'},
+                {'at': 33.4, 'duration': 2.6, 'speaker': 'FIDO', 'text': 'Every second we coast, we overshoot home.'},
+                {'at': 35.6, 'duration': 1.4, 'speaker': 'Pilot', 'text': 'Second relight.'},
+                {'at': 37.4, 'duration': 1.2, 'speaker': 'Collider', 'emotion': 'fearful', 'text': 'Still nothing!'},
+                {'at': 38.8, 'duration': 1.2, 'speaker': 'Commander', 'emotion': 'soft', 'text': 'Come on...'},
+                {'at': 40.2, 'duration': 1.2, 'speaker': 'Pilot', 'emotion': 'exclaim', 'text': 'Ignition!'},
+                {'at': 42, 'duration': 2.5, 'speaker': 'Flight', 'text': 'Braking for home.'},
+                {'at': 45, 'duration': 3, 'speaker': 'CAPCOM', 'emotion': 'happy', 'text': 'Earth says welcome back.'},
+                {'at': 48.5, 'duration': 3.5, 'speaker': 'FIDO', 'text': 'Final approach to Earth.'}
             ],
             'sounds': [
-                ...voyageSounds(voyageRelight.homeward),
-                {'at': 28, 'sound': 'misfire'},
+                ...voyageSounds(voyageRelight.homeward, 52),
+                ...voyageMisfires.map((at) => ({at, 'sound': 'misfire'})),
                 {'at': 28.6, 'sound': 'alarm', 'duration': 3.2, 'volume': 0.5},
-                {'at': 30.9, 'sound': 'ringSpin', 'volume': 0.6}
+                {'at': 32.2, 'sound': 'ringSpin', 'volume': 0.6},
+                {'at': 37.5, 'sound': 'alarm', 'duration': 2.4, 'volume': 0.5}
             ],
             'music': [{'at': 0, 'cue': 'homeward'}]
         },
@@ -681,7 +758,7 @@ export const filmModel = {
                     }
                 },
                 {
-                    'duration': 14, 'framing': 'wide', 'set': 'moonFlyby', 'fadeIn': 0.5,
+                    'duration': 14, 'framing': 'wide', 'set': 'earthApproach', 'fadeIn': 0.5,
                     'camera': {
                         'move': 'dolly', 'lens': 2, 'eye': [-24, 8, -6], 'eyeEnd': [-21, 7, -5], 'target': [40, -4, 2],
                         'targetEnd': [40, -5, 2]
@@ -690,8 +767,8 @@ export const filmModel = {
                 {
                     'duration': 14, 'framing': 'establishing', 'set': 'earthApproach', 'fadeIn': 0.5,
                     'camera': {
-                        'move': 'dolly', 'lens': 1.2, 'eye': [-30, 9, 7], 'eyeEnd': [-24, 7, 5], 'target': [40, -4, -2],
-                        'targetEnd': [40, -28, -2]
+                        'move': 'dolly', 'ease': 'easeIn', 'lens': 1.2, 'eye': [-30, 9, 7], 'eyeEnd': [-24, 7, 5],
+                        'target': [40, -4, -2], 'targetEnd': [40, -34, -2]
                     }
                 }
             ],
@@ -754,15 +831,15 @@ export const filmModel = {
             'chapterCard': false,
             'shots': [
                 {
-                    'duration': 32, 'framing': 'wide', 'set': 'end', 'fadeOut': 2,
+                    'duration': 32, 'framing': 'wide', 'set': 'end',
                     'camera': {'move': 'orbit', 'ease': 'linear', 'radius': 10, 'height': -3, 'angle': 4, 'angleEnd': -24}
                 }
             ],
             'titles': [
-                {'at': 0, 'duration': 6, 'style': 'main', 'text': 'Spaceship Higgs-Boson'},
-                {'at': 0, 'duration': 6, 'style': 'subtitle', 'text': 'The End'},
-                {'at': 0, 'duration': 6, 'style': 'credit', 'text': `The voyage of the ${shipName} - a theoretical mission`},
-                {'at': 6, 'duration': 25, 'style': 'roll', 'text': '{credits}'}
+                {'at': 0.5, 'duration': 23.5, 'style': 'roll', 'text': '{credits}'},
+                {'at': 24, 'duration': 8, 'style': 'main', 'text': 'Spaceship Higgs-Boson', 'hold': true},
+                {'at': 24, 'duration': 8, 'style': 'subtitle', 'text': 'The End', 'hold': true},
+                {'at': 24, 'duration': 8, 'style': 'credit', 'text': `The voyage of the ${shipName} - a theoretical mission`, 'hold': true}
             ],
             'music': [{'at': 0, 'cue': 'end'}]
         }
@@ -791,7 +868,6 @@ export const filmSetNames = {
     'alphaClose': 'α Centauri Ab, close',
     'alphaWide': 'α Centauri Ab, wide',
     'earthApproach': 'Approaching Earth',
-    'moonFlyby': 'Over the Moon',
     'end': 'The stars'
 };
 
@@ -1085,24 +1161,29 @@ function filmVoyage(frame, quality, levelMeshes) {
 
 
 // The Alpha Centauri sets - the gas giant Alpha Centauri Ab and its rings, under two suns, filling the sky on the
-// close-up set
+// close-up set, and with its moons on the wide set. The lighting setups are the months in orbit.
 function filmAlpha(frame, quality, levelMeshes) {
-    const sunDirection = [0.8, 0.3, 0.3];
+    const months = alphaMonths[frame.lighting] ?? 0;
+    const sunTurn = matRotY(months * 30 * deg);
+    const sunDirection = matApply(sunTurn, [0.8, 0.3, 0.3]);
     const scene = sceneNew(frame.camera, sunDirection);
     sceneAddStarfield(scene, quality, 0);
     sceneAddSun(scene, sunDirection, 0.8, 'sunGlow', sunCore, 'α Centauri A');
-    sceneAddSun(scene, [0.25, 0.3, 0.92], 0.4, 'starB', alphaBCore, 'α Centauri B');
+    sceneAddSun(scene, matApply(sunTurn, [0.25, 0.3, 0.92]), 0.4, 'starB', alphaBCore, 'α Centauri B');
 
     // The planet and its rings - on the close-up set, the planet is tilted toward the camera, so that its equatorial
     // bands and its great storm fill the sky (the storm turns into view behind the ship as the Pilot remarks on it)
     const close = frame.set === 'alphaClose';
     const planetRadius = close ? 2000 : giantRadius;
     const planetCenter = close ? [-500, -1500, -1900] : [0, 0, 0];
-    const planetSpin = matRotY(frame.sceneTime * 0.02 + (close ? -2.3 : 0));
+    const planetSpin = matRotY(frame.sceneTime * 0.02 + (close ? -2.28 : 0));
     const planetRotation = close ? matMul(matRotX(-1.1), planetSpin) : planetSpin;
     filmAddGiant(scene, levelMeshes, planetRotation, planetRadius, planetCenter);
     if (!close) {
         sceneAddLabel(scene, [0, giantRadius + 1, 0], 'α Centauri Ab');
+        for (const moon of giantMoons) {
+            sceneAddMesh(scene, levelMeshes.globe, matScale(matRotY(months), moon[1]), giantMoonPosition(moon, months), surface('moon'));
+        }
     }
     return scene;
 }
@@ -1111,7 +1192,9 @@ function filmAlpha(frame, quality, levelMeshes) {
 // Add the gas giant Alpha Centauri Ab and its rings to a scene
 function filmAddGiant(scene, levelMeshes, rotation, radius, center) {
     sceneAddMesh(scene, levelMeshes.globe, matScale(rotation, radius), center, surface('giant'));
-    sceneAddMesh(scene, levelMeshes.giantRings, matScale(matMul(matRotX(0.35), rotation), radius), center, surface('rings'));
+    sceneAddMesh(
+        scene, levelMeshes.giantRings, matScale(matMul(matRotX(giantRingTilt), rotation), radius), center, surface('rings')
+    );
 }
 
 
@@ -1134,33 +1217,32 @@ const approachSuns = [{'direction': approachSun, 'scale': 1, 'glow': 'sunGlow', 
 // body's position is where it is when the ship is at x = 0 on its track. The track is the ship's distance before x = 0
 // by scene time - [time, distance] knots, interpolated in log space, so that the bodies grow steadily. Each body is a
 // point of light (its "point" color), with its "label", until it's near enough to see as a disc.
+//
+// Arriving home, the Moon is on the ship's track, a quarter of its radius below it, and the Earth is beyond it and
+// below the track, so that from afar the Moon is beside the Earth. The Moon grows and passes in front of the Earth,
+// the ship slows over the Moon as the Earth rises over its edge, and then it crosses to the Earth.
+const approachMoonX = -33 * approachEarthRadius;
 const approachSets = {
     'earthApproach': {
         'light': approachSun,
         'suns': approachSuns,
         'bodies': [
             {
-                'body': 'earth', 'position': [0, -1.5 * approachEarthRadius, 0], 'radius': approachEarthRadius,
+                'body': 'earth', 'position': [0, -2.5 * approachEarthRadius, 0], 'radius': approachEarthRadius,
                 'point': [176, 210, 255, 1], 'label': 'Earth'
             },
             {
-                'body': 'moon', 'position': [-33 * approachEarthRadius, 0.4 * approachEarthRadius, 1.6 * approachEarthRadius],
-                'radius': approachMoonRadius, 'point': [224, 220, 212, 0.75], 'label': null
+                'body': 'moon', 'position': [approachMoonX, -1.25 * approachMoonRadius, 0], 'radius': approachMoonRadius,
+                'point': [224, 220, 212, 0.75], 'label': null
             }
         ],
-        'track': [[0, 12000], [16, 600], [28, 45], [42, 30], [56, 2.4]].map(([at, radii]) => [at, radii * approachEarthRadius])
-    },
-    'moonFlyby': {
-        'light': approachSun,
-        'suns': approachSuns,
-        'bodies': [
-            {'body': 'moon', 'position': [0, -1.25 * approachMoonRadius, 0], 'radius': approachMoonRadius, 'point': null, 'label': null},
-            {
-                'body': 'earth', 'position': [35 * approachEarthRadius, -2.58 * approachEarthRadius, 0], 'radius': approachEarthRadius,
-                'point': null, 'label': null
-            }
-        ],
-        'track': [[28, 7], [42, 1.2]].map(([at, radii]) => [at, radii * approachMoonRadius])
+        'track': [
+            ...[[0, 12000], [16, 600], [19, 169], [22, 65.7]].map(([at, radii]) => [at, radii * approachEarthRadius]),
+            ...[[25, 43], [27, 23], [28, 15], [31, 8.8], [34, 5.2], [37, 3], [40, 1.8], [42, 1.2], [46, -2.4]].map(
+                ([at, moonRadii]) => [at, moonRadii * approachMoonRadius - approachMoonX]
+            ),
+            ...[[48, 30.5], [51, 20], [53.5, 9], [56, 2.4]].map(([at, radii]) => [at, radii * approachEarthRadius])
+        ]
     },
     'alphaApproach': {
         'light': approachAlphaA,
@@ -1273,7 +1355,8 @@ function filmShip(scene, frame, actor, quality, levelMeshes) {
 
 
 /**
- * The ship's state at its beats - its power, its bubble's strength, and whether its drive is firing
+ * The ship's state at its beats - its power (its lights and its ring's luminosity), its bubble's strength, and whether
+ * its drive is firing
  *
  * @param {Object} beats - The time since each of the ship's beats began, by name
  * @param {number} time - The film time, in seconds
@@ -1292,10 +1375,15 @@ export function filmShipDrive(beats, time) {
         bubble = Math.max(0, 1 - beats.shutdown / bubbleSeconds);
     }
 
-    // The drive fires until its cutoff, and again once it relights, until it shuts down - it sputters while it misfires
+    // The drive fires until its cutoff, and again once it relights, until it shuts down - it sputters while it misfires,
+    // and after a misfire, until it relights, the ring's luminosity drops
     const firing = 'ignite' in beats && (!('cutoff' in beats) || 'reignite' in beats) && !('shutdown' in beats);
     const sputtering = (beats.misfire ?? misfireSeconds) < misfireSeconds && Math.sin(time * 41) > 0.2;
-    return {'power': Math.min(1, (beats.power ?? powerSeconds) / powerSeconds), bubble, 'plume': firing || sputtering};
+    let power = Math.min(1, (beats.power ?? powerSeconds) / powerSeconds);
+    if ('misfire' in beats && !('reignite' in beats)) {
+        power *= 1 - 0.75 * smoothstep(0, falterSeconds, beats.misfire);
+    }
+    return {power, bubble, 'plume': firing || sputtering};
 }
 
 
@@ -1370,8 +1458,8 @@ export function filmTelemetry(frame) {
         const state = filmVoyageState(frame);
         return `v ${state.beta.toFixed(3)} c · γ ${state.gamma.toFixed(2)} · ship ${state.tau.toFixed(2)} yr · ` +
             `Earth ${state.t.toFixed(2)} yr`;
-    } else if (scene === 'alpha') {
-        return `Month ${Math.max(1, Math.ceil(sceneTime / frame.sceneDuration * surveyMonths))} of ${surveyMonths} in orbit`;
+    } else if (scene === 'alpha' || scene === 'survey') {
+        return `Month ${alphaMonths[frame.lighting] ?? 1} of ${surveyMonths} in orbit`;
     } else if (scene in approachScenes) {
         const {bodies: [destination], track} = approachSets[approachScenes[scene]];
         const range = vecLength(vecAdd(destination.position, [approachTrack(track, sceneTime), 0, 0])) / unitsPerKm;

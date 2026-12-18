@@ -90,7 +90,12 @@ The video's controls are HTML over the canvas: the timeline (a slider - drag it 
 the chapter), and the control bar's icon buttons (their tooltips name their keys), volume, time, and detail menu. They
 show the player's state each frame (`App.updateControls`), and they fade while the film plays and the user is idle. The
 keys follow video players': space or K plays, the arrows and J/L seek, the digits jump, P/N change chapters, the up and
-down arrows set the volume, and F is full screen.
+down arrows set the volume, and F is full screen. At the film's end, a "Watch again" button shows over the end card.
+
+The video and viewer pages fill the window, which doesn't scroll (the `stage-page` class on the document element).
+Where the browser has no Fullscreen API (an iPhone's), full screen is a "full window" (the stage's `full-window` class,
+and Escape leaves it). `manifest.webmanifest` and the Apple web-app meta tags let the site be added to the Home Screen
+as a full-screen app.
 
 ## VR
 

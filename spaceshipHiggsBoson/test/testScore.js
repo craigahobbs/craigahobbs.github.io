@@ -29,7 +29,7 @@ test('score, cues', () => {
     // The film plays every cue of the score, once each, at the start of a scene
     assert.deepEqual(
         filmCues.map((cue) => cue.cue),
-        ['title', 'construction', 'countdown', 'outbound', 'arrival', 'alpha', 'homeward', 'earthrise', 'home', 'end']
+        ['title', 'construction', 'countdown', 'outbound', 'arrival', 'alpha', 'survey', 'homeward', 'earthrise', 'home', 'end']
     );
     assert.deepEqual(filmCues.map((cue) => cue.cue).sort(), Object.keys(score).sort());
     for (const cue of filmCues) {
@@ -46,7 +46,7 @@ test('score, cue lengths', () => {
     );
     assert.deepEqual(
         filmCues.map((cue) => songSeconds(score[cue.cue])),
-        [16, 38, 22, 44, 40, 32, 44, 56, 24, 32]
+        [16, 38, 22, 44, 40, 16, 40, 52, 56, 24, 32]
     );
 });
 

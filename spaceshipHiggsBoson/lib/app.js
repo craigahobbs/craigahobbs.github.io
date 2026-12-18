@@ -242,6 +242,7 @@ export class App {
         this.pointer = null;
         this.scrub = null;
         this.lastActivity = 0;
+        this.fullWindow = false;
         this.vr = null;
         this.isVRSupported = false;
         this.look = new LookAround();
@@ -282,11 +283,17 @@ export class App {
         this.render();
     }
 
-    // The page's size - the window less the header, or the whole screen in full screen
+    // The page's size - the window less the header, or the whole screen (or window) in full screen - at least 320 x 180,
+    // short enough to fit a phone's window in landscape
     size() {
-        const {innerWidth, innerHeight, document} = this.window;
-        const header = (document.fullscreenElement ?? null) === null ? headerHeight : 0;
-        return {'width': Math.max(320, innerWidth), 'height': Math.max(320, innerHeight - header)};
+        const {innerWidth, innerHeight} = this.window;
+        const header = this.isFullScreen() ? 0 : headerHeight;
+        return {'width': Math.max(320, innerWidth), 'height': Math.max(180, innerHeight - header)};
+    }
+
+    // Is the stage full screen - or, without the Fullscreen API, filling the window?
+    isFullScreen() {
+        return (this.window.document.fullscreenElement ?? null) !== null || this.fullWindow;
     }
 
     /**
@@ -298,6 +305,9 @@ export class App {
         const params = hashParams(window.location.hash);
         this.save();
         this.stopPage();
+        if (params.page !== this.page) {
+            this.fullWindow = false;
+        }
         this.page = params.page;
 
         // The detail level - set by the URL or the settings, or detected
@@ -308,7 +318,8 @@ export class App {
         this.level = level >= 0 ? level : qualityStart(width * height * window.devicePixelRatio ** 2);
         this.perf = perfNew();
 
-        // The header, and the page
+        // The header, and the page - the video and viewer pages fill the window, which doesn't scroll
+        document.documentElement.classList.toggle('stage-page', this.page === 'video' || this.page === 'viewer');
         renderElements(document.body, [headerElements(this.page), {'html': 'div', 'attr': {'id': 'page'}}]);
         const pageElement = document.getElementById('page');
         if (!appPages.some((pageInfo) => pageInfo.name === this.page)) {
@@ -350,14 +361,19 @@ export class App {
         renderElements(controls, isVideo ? this.videoControls() : this.controls().map(([text, onClick]) => (
             {'html': 'button', 'attr': {'type': 'button'}, 'callback': {'click': onClick}, 'elem': {text}}
         )));
+        const replay = isVideo ? {
+            'html': 'button', 'attr': {'type': 'button', 'class': 'replay', 'hidden': ''},
+            'callback': {'click': () => this.onRestart()}, 'elem': [iconElements('replay'), {'text': 'Watch again'}]
+        } : null;
         renderElements(pageElement, {
-            'html': 'div', 'attr': {'class': 'stage'}, 'callback': {'pointermove': () => this.onActivity()},
-            'elem': [canvas, overlay, controls]
+            'html': 'div', 'attr': {'class': `stage${this.fullWindow ? ' full-window' : ''}`},
+            'callback': {'pointermove': () => this.onActivity()},
+            'elem': [canvas, overlay, replay, controls]
         });
         this.renderer = new Renderer(canvas.getContext('webgl', {'antialias': true}));
         const ui = isVideo ? Object.fromEntries(
-            ['timeline', 'played', 'thumb', 'tip', 'play', 'sound', 'volume', 'time', 'captions', 'quality', 'fullscreen']
-                .map((name) => [name, controls.querySelector(`.${name}`)])
+            ['timeline', 'played', 'thumb', 'tip', 'play', 'sound', 'volume', 'time', 'captions', 'quality', 'fullscreen', 'replay']
+                .map((name) => [name, pageElement.querySelector(`.${name}`)])
         ) : null;
         this.stage = {'element': pageElement.firstChild, canvas, overlay, controls, ui};
         this.lastActivity = this.window.performance.now();
@@ -500,11 +516,13 @@ export class App {
             ui.timeline.setAttribute('aria-valuenow', String(Math.floor(time)));
             ui.timeline.setAttribute('aria-valuetext', `${filmTime(time)} of ${filmTime(reel.duration)}, ${frame.sceneTitle}`);
         }
+        const ended = !playing && time >= reel.duration;
         let playIcon = playing && !this.player.waiting ? 'pause' : 'play';
-        if (!playing && time >= reel.duration) {
+        if (ended) {
             playIcon = 'replay';
         }
         iconButtonSet(ui.play, playIcon, 'Space');
+        ui.replay.hidden = !ended;
         iconButtonSet(ui.sound, this.settings.sound ? 'sound' : 'muted', 'M');
         const volume = String(Math.round(100 * this.settings.volume));
         if (ui.volume.value !== volume) {
@@ -512,9 +530,7 @@ export class App {
         }
         ui.captions.setAttribute('aria-pressed', String(this.settings.captions));
         ui.quality.value = this.quality;
-        if (ui.fullscreen !== null) {
-            iconButtonSet(ui.fullscreen, (this.window.document.fullscreenElement ?? null) === null ? 'fullscreen' : 'exitFullscreen', 'F');
-        }
+        iconButtonSet(ui.fullscreen, this.isFullScreen() ? 'exitFullscreen' : 'fullscreen', 'F');
         ui.timeline.classList.toggle('scrubbing', this.scrub !== null);
         const isIdle = playing && !this.player.waiting && this.pointer === null && this.scrub === null &&
             this.window.performance.now() - this.lastActivity > idleMs;
@@ -562,7 +578,6 @@ export class App {
 
     // The video's controls' element model - the timeline, with its chapter marks, and the control bar
     videoControls() {
-        const {fullscreenEnabled} = this.window.document;
         const textButton = (name, text, label, title, onClick) => ({
             'html': 'button', 'attr': {'type': 'button', 'class': `${name} text`, 'aria-label': label, title},
             'callback': {'click': onClick}, 'elem': {text}
@@ -619,7 +634,7 @@ export class App {
                     }))
                 },
                 this.isVRSupported ? textButton('vr', 'VR', 'Enter VR', 'Watch in VR', () => this.onEnterVR()) : null,
-                fullscreenEnabled === true ? iconButton('fullscreen', 'fullscreen', 'F', () => this.onFullscreen()) : null
+                iconButton('fullscreen', 'fullscreen', 'F', () => this.onFullscreen())
             ]}
         ];
     }
@@ -707,7 +722,8 @@ export class App {
     }
 
     /**
-     * Video full screen handler - the stage fills the screen, or leaves it
+     * Video full screen handler - the stage fills the screen, or leaves it. Without the Fullscreen API (an iPhone's
+     * browser), the stage fills the window.
      */
     onFullscreen() {
         const {document} = this.window;
@@ -716,6 +732,19 @@ export class App {
                 this.stage.element.requestFullscreen() :
                 document.exitFullscreen();
             request.catch(() => null);
+        } else {
+            this.fullWindow = !this.fullWindow;
+            this.stage.element.classList.toggle('full-window', this.fullWindow);
+            this.resize();
+        }
+    }
+
+    /**
+     * Video escape handler - the stage leaves the full window
+     */
+    onEscape() {
+        if (this.fullWindow) {
+            this.onFullscreen();
         }
     }
 
@@ -996,7 +1025,8 @@ export const videoKeys = {
     'm': (app) => app.onToggle('sound'),
     'c': (app) => app.onToggle('captions'),
     'q': (app) => app.onQuality(),
-    'f': (app) => app.onFullscreen()
+    'f': (app) => app.onFullscreen(),
+    'escape': (app) => app.onEscape()
 };
 
 

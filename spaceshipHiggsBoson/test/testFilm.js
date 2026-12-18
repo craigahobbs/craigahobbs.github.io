@@ -63,7 +63,7 @@ test('filmModel', () => {
     assert.equal(filmModel.title, 'Spaceship Higgs-Boson');
     assert.deepEqual(
         filmModel.scenes.map((scene) => scene.name),
-        ['title', 'construction', 'countdown', 'outbound', 'arrival', 'alpha', 'homeward', 'earthrise', 'home', 'end']
+        ['title', 'construction', 'countdown', 'outbound', 'arrival', 'alpha', 'survey', 'homeward', 'earthrise', 'home', 'end']
     );
 
     // Every speaker has a voice actor and a role
@@ -84,8 +84,8 @@ test('filmModel', () => {
 
 test('reel', () => {
     assert.equal(reel.film.title, filmModel.title);
-    assert.equal(reel.duration, 348);
-    assert.deepEqual(reel.scenes.map((scene) => scene.start), [0, 16, 54, 76, 120, 160, 192, 236, 292, 316]);
+    assert.equal(reel.duration, 380);
+    assert.deepEqual(reel.scenes.map((scene) => scene.start), [0, 16, 54, 76, 120, 160, 176, 216, 268, 324, 348]);
     assert.deepEqual(reel.scenes[1].shotStarts, [16, 24, 33, 39, 47]);
 });
 
@@ -95,7 +95,6 @@ test('filmSetNames', () => {
     assert.equal(filmSetNames.alphaWide, 'α Centauri Ab, wide');
     assert.equal(filmSetNames.alphaApproach, 'Approaching α Centauri Ab');
     assert.equal(filmSetNames.earthApproach, 'Approaching Earth');
-    assert.equal(filmSetNames.moonFlyby, 'Over the Moon');
     assert.equal(filmSetNames.end, 'The stars');
 });
 
@@ -174,6 +173,7 @@ test('filmCredits', () => {
         'Outbound | Ignition',
         'Arrival | Another Sky',
         'α Centauri | Two Suns',
+        'The Survey | Two Shadows',
         'Homeward | The Long Way Home',
         'Earthrise | Light of Home',
         'Home | Welcome Home',
@@ -196,7 +196,7 @@ test('filmTime', () => {
     assert.equal(filmTime(59.5), '0:59');
     assert.equal(filmTime(60), '1:00');
     assert.equal(filmTime(125), '2:05');
-    assert.equal(filmTime(reel.duration), '5:48');
+    assert.equal(filmTime(reel.duration), '6:20');
 });
 
 
@@ -215,8 +215,8 @@ test('filmVariables', () => {
 
     // The dialogue's placeholders are filled
     assert.equal(frameAt(160).dialogue.text, 'Arrived at Alpha Centauri - 6.0 years for us, 3.6 for them.');
-    assert.equal(frameAt(200.5).dialogue.text, 'Crew healthy after 4.9 years.');
-    assert.equal(frameAt(292).dialogue.text, 'Welcome home - 12.5 years for us, 7.7 for you.');
+    assert.equal(frameAt(224.5).dialogue.text, 'Crew healthy after 4.9 years.');
+    assert.equal(frameAt(324).dialogue.text, 'Welcome home - 12.5 years for us, 7.7 for you.');
 });
 
 
@@ -240,9 +240,10 @@ test('filmVoyageState', () => {
     assert.ok(filmVoyageState(frameAt(93.9)).tau < profile.tauHalf);
     assert.ok(filmVoyageState(frameAt(104.3)).tau > profile.tauHalf);
 
-    // The voyage home relights later
-    assertNear(filmVoyageState(frameAt(224.2)).tau, profile.tauHalf);
-    assert.ok(filmVoyageState(frameAt(224.3)).tau > profile.tauHalf);
+    // The voyage home relights later, after its misfires - and the scene's end is its end
+    assertNear(filmVoyageState(frameAt(256.2)).tau, profile.tauHalf);
+    assert.ok(filmVoyageState(frameAt(256.3)).tau > profile.tauHalf);
+    assert.equal(filmVoyageState({...frameAt(260), 'sceneTime': 52}).tau, profile.tauTotal);
 
     // The scene's end is the voyage's end
     const end = filmVoyageState({...frameAt(110), 'sceneTime': 44});
@@ -411,7 +412,7 @@ test('filmScene, Earth wide', () => {
 
 
 test('filmScene, Earth wide homecoming', () => {
-    const frame = frameAt(294);
+    const frame = frameAt(326);
     const scene = filmScene(frame, 0);
 
     // The whole ship in orbit, its drive off - its navigation lights enlarged with it
@@ -515,7 +516,7 @@ test('filmScene, outbound turnover', () => {
 
 
 test('filmScene, homeward', () => {
-    const scene = filmScene(frameAt(192), 0);
+    const scene = filmScene(frameAt(216), 0);
     assertNear(scene.light, vecNormalize([-0.7, 0.35, 0.6]));
 
     // The Earth and the Sun far ahead - the Earth a point of light until the Earthrise - and Alpha Centauri A and B
@@ -528,9 +529,11 @@ test('filmScene, homeward', () => {
     assertNear(scene.suns[1].radius, 0.16 * 0.58);
     assert.deepEqual(meshNames(scene, 0), ['earth', 'ship', 'plume']);
 
-    // The drive's first relight misfires - it sputters
-    assert.deepEqual(meshNames(filmScene(frameAt(220.3), 0), 0), ['earth', 'ship']);
-    assert.deepEqual(meshNames(filmScene(frameAt(220.4), 0), 0), ['earth', 'ship', 'plume']);
+    // The drive's relights misfire - it sputters, twice
+    assert.deepEqual(meshNames(filmScene(frameAt(244.2), 0), 0), ['earth', 'ship']);
+    assert.deepEqual(meshNames(filmScene(frameAt(244.3), 0), 0), ['earth', 'ship', 'plume']);
+    assert.deepEqual(meshNames(filmScene(frameAt(253.2), 0), 0), ['earth', 'ship', 'plume']);
+    assert.deepEqual(meshNames(filmScene(frameAt(253.3), 0), 0), ['earth', 'ship']);
 });
 
 
@@ -565,6 +568,11 @@ test('filmShipDrive', () => {
     assert.equal(filmShipDrive(misfiring, 180.1).plume, true);
     assert.equal(filmShipDrive(misfiring, 180.2).plume, false);
     assert.equal(filmShipDrive({...misfiring, 'misfire': 1.5}, 180.1).plume, false);
+
+    // Until the drive relights, its power falters - its lights and its ring's luminosity drop
+    assertNear(filmShipDrive({...misfiring, 'misfire': 1.25}, 1).power, 1 - 0.75 * 0.5);
+    assertNear(filmShipDrive({...misfiring, 'misfire': 9}, 1).power, 0.25);
+    assert.equal(filmShipDrive({...misfiring, 'misfire': 9, 'reignite': 1}, 1).power, 1);
 });
 
 
@@ -580,7 +588,7 @@ test('filmScene, α Centauri close-up', () => {
     // The gas giant fills the sky below - tilted toward the camera, turning, with its tilted rings
     assert.deepEqual(meshNames(scene, 0), ['globe', 'giantRings', 'ship']);
     assert.deepEqual(scene.meshes[0].position, [-500, -1500, -1900]);
-    const planetRotation = matMul(matRotX(-1.1), matRotY(11 * 0.02 - 2.3));
+    const planetRotation = matMul(matRotX(-1.1), matRotY(11 * 0.02 - 2.28));
     assertNear(scene.meshes[0].matrix, matScale(planetRotation, 2000));
     assertNear(scene.meshes[1].matrix, matScale(matMul(matRotX(0.35), planetRotation), 2000));
     assert.equal(scene.meshes[0].surface, surface('giant'));
@@ -614,12 +622,16 @@ test('filmScene, α Centauri wide', () => {
     const frame = frameAt(164);
     const scene = filmScene(frame, 0);
 
-    // The gas giant and the enlarged ship in orbit
-    assert.deepEqual(meshNames(scene, 0), ['globe', 'giantRings', 'ship']);
+    // The gas giant, its moons in the plane of its rings, and the enlarged ship in orbit
+    assert.deepEqual(meshNames(scene, 0), ['globe', 'giantRings', 'globe', 'globe', 'globe', 'ship']);
     assert.deepEqual(scene.meshes[0].position, [0, 0, 0]);
     assertNear(scene.meshes[0].matrix, matScale(matRotY(4 * 0.02), 30));
+    assert.deepEqual(scene.meshes.slice(2, 5).map((mesh) => [mesh.surface, mesh.matrix[0]]), [
+        [surface('moon'), 1.4], [surface('moon'), 2.2], [surface('moon'), 1.1]
+    ]);
+    assertNear(scene.meshes[2].position, matApply(matRotX(0.35), [50 * Math.cos(0.4), 0, -50 * Math.sin(0.4)]));
     const {ship} = frame.actors;
-    assertNear(scene.meshes[2].matrix, matScale(facingMatrix(ship.facing), 0.15));
+    assertNear(scene.meshes[5].matrix, matScale(facingMatrix(ship.facing), 0.15));
     assert.deepEqual(scene.labels.map((label) => label.text), [
         'α Centauri A', 'α Centauri B', 'α Centauri Ab', `${shipName} (enlarged)`
     ]);
@@ -628,8 +640,31 @@ test('filmScene, α Centauri wide', () => {
 });
 
 
+test('filmScene, the survey', () => {
+    // Month 2 - the suns have moved through the sky, and the moons along their orbits
+    const scene = filmScene(frameAt(178), 0);
+    const sunTurn = matRotY(60 * deg);
+    assertNear(scene.light, vecNormalize(matApply(sunTurn, [0.8, 0.3, 0.3])));
+    assertNear(scene.suns[1].direction, vecNormalize(matApply(sunTurn, [0.25, 0.3, 0.92])));
+    const angle = 2 + 2 * Math.PI * 2 / 2.2;
+    assertNear(scene.meshes[3].position, matApply(matRotX(0.35), [68 * Math.cos(angle), 0, -68 * Math.sin(angle)]));
+    assertNear(scene.meshes[3].matrix, matScale(matRotY(2), 2.2));
+
+    // The camera passes the moon the probes are down on, with the gas giant beyond
+    const moonFrame = frameAt(178);
+    const [moonX, moonY] = projectPoint(moonFrame.camera, 960, 540, scene.meshes[3].position);
+    assert.ok(moonX > 0 && moonX < 960 && moonY > 0 && moonY < 540, `${moonX}, ${moonY}`);
+    assert.ok(vecLength(vecSub(moonFrame.camera.eye, scene.meshes[3].position)) < vecLength(moonFrame.camera.eye));
+
+    // Month 5 - the close set, under the turned suns
+    const closeScene = filmScene(frameAt(200), 0);
+    assertNear(closeScene.light, vecNormalize(matApply(matRotY(150 * deg), [0.8, 0.3, 0.3])));
+    assert.deepEqual(meshNames(closeScene, 0), ['globe', 'giantRings', 'ship']);
+});
+
+
 test('filmScene, end', () => {
-    const frame = frameAt(319);
+    const frame = frameAt(351);
     const scene = filmScene(frame, 0);
 
     // The stars and the Milky Way, and nothing else
@@ -680,7 +715,7 @@ test('filmScene, approaching α Centauri', () => {
 
 test('filmScene, approaching Earth', () => {
     // The Earth and the Moon far ahead - points of light, the Earth's labeled - with the Sun behind the ship
-    const frame = frameAt(237);
+    const frame = frameAt(269);
     const scene = filmScene(frame, 0);
     assert.deepEqual(meshNames(scene, 0), ['earth', 'globe', 'ship', 'plume']);
     assert.equal(scene.meshes[1].surface, surface('moon'));
@@ -695,8 +730,8 @@ test('filmScene, approaching Earth', () => {
     const earthRadius = earthRadiusKm * 100;
     const distance = 12000 * earthRadius * (600 / 12000) ** (1 / 16);
     const {eye} = frame.camera;
-    const toEarth = vecSub([distance, -1.5 * earthRadius, 0], eye);
-    const toMoon = vecSub([distance - 33 * earthRadius, 0.4 * earthRadius, 1.6 * earthRadius], eye);
+    const toEarth = vecSub([distance, -2.5 * earthRadius, 0], eye);
+    const toMoon = vecSub([distance - 33 * earthRadius, -1.25 * 1737 * 100, 0], eye);
     const earthDrawn = vecLength(vecSub(scene.meshes[0].position, eye));
     const moonDrawn = vecLength(vecSub(scene.meshes[1].position, eye));
     assert.ok(moonDrawn < earthDrawn && earthDrawn < 20000);
@@ -706,7 +741,7 @@ test('filmScene, approaching Earth', () => {
     assertNear(scene.stars[301].direction, vecNormalize(toMoon));
 
     // Nearing the Earth - it's no longer a point of light
-    const nearScene = filmScene(frameAt(291), 0);
+    const nearScene = filmScene(frameAt(323), 0);
     assert.deepEqual(meshNames(nearScene, 0), ['earth', 'globe', 'ship']);
     assert.equal(nearScene.stars.length, 300);
     assert.deepEqual(nearScene.labels, []);
@@ -715,11 +750,34 @@ test('filmScene, approaching Earth', () => {
 
 test('filmScene, over the Moon', () => {
     // The Moon below, and the Earth rising over its limb - neither a point of light
-    const scene = filmScene(frameAt(268), 0);
-    assert.deepEqual(meshNames(scene, 0), ['globe', 'earth', 'ship']);
-    assert.equal(scene.meshes[0].surface, surface('moon'));
+    const frame = frameAt(304);
+    const scene = filmScene(frame, 0);
+    assert.equal(frame.set, 'earthApproach');
+    assert.deepEqual(meshNames(scene, 0), ['earth', 'globe', 'ship']);
+    assert.equal(scene.meshes[1].surface, surface('moon'));
     assert.equal(scene.stars.length, 300);
     assert.deepEqual(scene.labels, []);
+
+    // The Earth rises - it's beyond the Moon, and above its limb as the camera sees it
+    const {eye} = frame.camera;
+    const [earth, moon] = scene.meshes;
+    const toEarth = vecNormalize(vecSub(earth.position, eye));
+    const toMoon = vecNormalize(vecSub(moon.position, eye));
+    assert.ok(vecLength(vecSub(moon.position, eye)) < vecLength(vecSub(earth.position, eye)));
+    assert.ok(toEarth[1] > toMoon[1]);
+});
+
+
+test('filmScene, over the Moon, continuous', () => {
+    // The Moon grows steadily through the cut to the flyby - its apparent size is nearly the same on both sides
+    const apparent = (time) => {
+        const frame = frameAt(time);
+        const [, moon] = filmScene(frame, 0).meshes;
+        return vecLength(matApply(moon.matrix, [1, 0, 0])) / vecLength(vecSub(moon.position, frame.camera.eye));
+    };
+    const [, , cut] = reel.scenes[8].shotStarts;
+    const ratio = apparent(cut) / apparent(cut - 0.01);
+    assert.ok(ratio > 0.9 && ratio < 1.1, `${ratio}`);
 });
 
 
@@ -735,22 +793,24 @@ test('filmTelemetry', () => {
     assert.equal(filmTelemetry(frameAt(100)), 'v 0.952 c · γ 3.26 · ship 1.79 yr · Earth 3.00 yr');
     assert.equal(filmTelemetry(frameAt(110)), 'v 0.824 c · γ 1.77 · ship 2.45 yr · Earth 4.59 yr');
 
-    // The months in orbit
+    // The months in orbit - each of the survey's shots is a month
     assert.equal(filmTelemetry(frameAt(160)), 'Month 1 of 6 in orbit');
-    assert.equal(filmTelemetry(frameAt(176)), 'Month 3 of 6 in orbit');
-    assert.equal(filmTelemetry(frameAt(191)), 'Month 6 of 6 in orbit');
+    assert.equal(filmTelemetry(frameAt(176)), 'Month 2 of 6 in orbit');
+    assert.equal(filmTelemetry(frameAt(190)), 'Month 4 of 6 in orbit');
+    assert.equal(filmTelemetry(frameAt(200)), 'Month 5 of 6 in orbit');
+    assert.equal(filmTelemetry(frameAt(215)), 'Month 6 of 6 in orbit');
 
     // The approaches' range to their destination - from the orbit of Mars to the Earth's doorstep
     assert.equal(filmTelemetry(frameAt(120)), 'Range to α Centauri Ab 174,000,007 km');
     assert.equal(filmTelemetry(frameAt(159.9)), 'Range to α Centauri Ab 182,864 km');
-    assert.equal(filmTelemetry(frameAt(236)), 'Range to Earth 76,452,001 km');
-    assert.equal(filmTelemetry(frameAt(291.9)), 'Range to Earth 18,268 km');
+    assert.equal(filmTelemetry(frameAt(268)), 'Range to Earth 76,452,002 km');
+    assert.equal(filmTelemetry(frameAt(323.9)), 'Range to Earth 22,662 km');
 
     // No telemetry
     assert.equal(filmTelemetry(frameAt(0)), '');
     assert.equal(filmTelemetry(frameAt(20)), '');
-    assert.equal(filmTelemetry(frameAt(296)), '');
-    assert.equal(filmTelemetry(frameAt(319)), '');
+    assert.equal(filmTelemetry(frameAt(328)), '');
+    assert.equal(filmTelemetry(frameAt(351)), '');
 });
 
 
@@ -772,7 +832,7 @@ test('filmHud', () => {
 
     // The scene and status in the top bar, and the telemetry between them
     assert.deepEqual(ctx.fills, [
-        ['4 / 10 · Outbound', accentColor, `bold 13px ${fontFamily}`, 'start'],
+        ['4 / 11 · Outbound', accentColor, `bold 13px ${fontFamily}`, 'start'],
         ['Playing', textDim, `12px ${fontFamily}`, 'end'],
         [filmTelemetry(frameAt(100)), textColor, `bold 13px ${fontFamily}`, 'center']
     ]);
@@ -783,14 +843,14 @@ test('filmHud', () => {
 test('filmHud, narrow', () => {
     // There's no room for the telemetry
     const ctx = drawHud(100, 700, 'Paused');
-    assert.deepEqual(ctx.fills.map((fill) => fill[0]), ['4 / 10 · Outbound', 'Paused']);
+    assert.deepEqual(ctx.fills.map((fill) => fill[0]), ['4 / 11 · Outbound', 'Paused']);
 });
 
 
 test('filmHud, no telemetry', () => {
     // The title has no telemetry
     const ctx = drawHud(0, 1000, 'Playing');
-    assert.deepEqual(ctx.fills.map((fill) => fill[0]), ['1 / 10 · Title', 'Playing']);
+    assert.deepEqual(ctx.fills.map((fill) => fill[0]), ['1 / 11 · Title', 'Playing']);
 });
 
 
@@ -807,6 +867,6 @@ test('filmChapterTime', () => {
     // Next goes to the next scene, or to the end
     assert.equal(filmChapterTime(0, 1), 16);
     assert.equal(filmChapterTime(100, 1), 120);
-    assert.equal(filmChapterTime(230, 1), 236);
-    assert.equal(filmChapterTime(330, 1), 348);
+    assert.equal(filmChapterTime(230, 1), 268);
+    assert.equal(filmChapterTime(360, 1), 380);
 });

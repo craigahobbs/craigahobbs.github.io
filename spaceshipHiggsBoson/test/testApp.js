@@ -135,7 +135,8 @@ function controlStates(app) {
         'time': ui.time.textContent,
         'captions': ui.captions.getAttribute('aria-pressed'),
         'quality': ui.quality.value,
-        'idle': app.stage.element.classList.contains('idle')
+        'idle': app.stage.element.classList.contains('idle'),
+        'replay': !app.stage.ui.replay.hidden
     };
 }
 
@@ -165,7 +166,7 @@ function keyDown(window, key, modifiers) {
 function recordHandlers(app) {
     const calls = [];
     const handlerNames = [
-        'onActivity', 'onChapter', 'onEnterVR', 'onFullscreen', 'onPlay', 'onQuality', 'onReset', 'onRestart', 'onRotate',
+        'onActivity', 'onChapter', 'onEnterVR', 'onEscape', 'onFullscreen', 'onPlay', 'onQuality', 'onReset', 'onRestart', 'onRotate',
         'onScrubEnd', 'onScrubLeave', 'onScrubMove', 'onScrubStart', 'onSeek', 'onToggle', 'onVolume', 'onZoom'
     ];
     for (const handlerName of handlerNames) {
@@ -358,7 +359,7 @@ test('App.main', async () => {
     assert.equal(window.document.title, appTitle);
     assert.equal(app.isVRSupported, true);
     assert.equal(app.page, 'video');
-    assert.deepEqual(controlLabels(window), [...videoLabels, 'Enter VR']);
+    assert.deepEqual(controlLabels(window), [...videoLabels, 'Enter VR', 'Full screen']);
 });
 
 
@@ -366,7 +367,7 @@ test('App.main, VR unsupported', async () => {
     const window = windowNew('#page=video&quality=low');
     const app = await appMain(window);
     assert.equal(app.isVRSupported, false);
-    assert.deepEqual(controlLabels(window), videoLabels);
+    assert.deepEqual(controlLabels(window), [...videoLabels, 'Full screen']);
 });
 
 
@@ -410,8 +411,11 @@ test('App.render, video page', async () => {
             '<a href="#page=cast">Cast</a><a href="#page=viewer">Viewer</a><a href="#page=about">About</a></header>'
     );
 
-    // The stage - the WebGL canvas, the overlay canvas, and the controls
-    const [canvas, overlay, controls] = document.querySelector('#page > .stage').children;
+    // The page fills the window, which doesn't scroll
+    assert.equal(document.documentElement.className, 'stage-page');
+
+    // The stage - the WebGL canvas, the overlay canvas, the end card's replay button, and the controls
+    const [canvas, overlay, replay, controls] = document.querySelector('#page > .stage').children;
     assert.equal(app.stage.canvas, canvas);
     assert.equal(app.stage.overlay, overlay);
     assert.equal(app.stage.controls, controls);
@@ -427,25 +431,30 @@ test('App.render, video page', async () => {
     }
     assert.equal(controls.className, 'controls controls-video');
     assert.equal(app.stage.element, document.querySelector('#page > .stage'));
+    assert.equal(app.stage.element.className, 'stage');
+    assert.equal(replay.className, 'replay');
+    assert.equal(replay.hidden, true);
+    assert.equal(replay.textContent, 'Watch again');
+    assert.equal(replay.querySelector('svg').getAttribute('viewBox'), '0 0 24 24');
 
     // The timeline, with a mark at each chapter, and the control bar - its buttons labeled, with their keys
     const {ui} = app.stage;
     assert.deepEqual(Object.keys(ui), [
-        'timeline', 'played', 'thumb', 'tip', 'play', 'sound', 'volume', 'time', 'captions', 'quality', 'fullscreen'
+        'timeline', 'played', 'thumb', 'tip', 'play', 'sound', 'volume', 'time', 'captions', 'quality', 'fullscreen', 'replay'
     ]);
-    assert.equal(ui.fullscreen, null);
+    assert.equal(ui.replay, replay);
     assert.deepEqual(
         ['role', 'tabindex', 'aria-label', 'aria-valuemin', 'aria-valuemax'].map((name) => ui.timeline.getAttribute(name)),
-        ['slider', '0', 'Film position', '0', '348']
+        ['slider', '0', 'Film position', '0', '380']
     );
     assert.deepEqual(
         [...controls.querySelectorAll('.mark')].map((mark) => mark.getAttribute('style')),
         reel.scenes.slice(1).map((scene) => `left: ${100 * scene.start / reel.duration}%;`)
     );
-    assert.deepEqual(controlLabels(window), [...videoLabels, 'Enter VR']);
+    assert.deepEqual(controlLabels(window), [...videoLabels, 'Enter VR', 'Full screen']);
     assert.deepEqual(
         [...controls.querySelectorAll('button')].map((button) => button.getAttribute('title')),
-        ['Play (Space)', 'Previous chapter (P)', 'Next chapter (N)', 'Mute (M)', 'Captions (C)', 'Watch in VR']
+        ['Play (Space)', 'Previous chapter (P)', 'Next chapter (N)', 'Mute (M)', 'Captions (C)', 'Watch in VR', 'Full screen (F)']
     );
     assert.equal(ui.play.querySelector('svg').getAttribute('viewBox'), '0 0 24 24');
     assert.equal(ui.captions.textContent, 'CC');
@@ -519,6 +528,7 @@ test('App.render, storyboard page', async () => {
     const app = await appMain(window);
     const {document} = window;
     assert.equal(document.querySelector('header .current').textContent, 'Storyboard');
+    assert.equal(document.documentElement.className, '');
     assert.match(document.querySelector('#page > .document > p').textContent, /^The film, shot by shot - /);
 
     // A still of each shot, the page's width
@@ -665,14 +675,20 @@ test('App.resize', async () => {
     }
     assert.equal(window.frameCallbacks.size, 1);
 
-    // The page is at least 320 x 320
+    // A phone's window in landscape - the page fits it
+    window.innerWidth = 844;
+    window.innerHeight = 340;
+    window.dispatchEvent(new window.Event('resize'));
+    assert.equal(app.stage.overlay.style.height, '296px');
+
+    // The page is at least 320 x 180
     window.innerWidth = 200;
-    window.innerHeight = 300;
+    window.innerHeight = 200;
     window.dispatchEvent(new window.Event('resize'));
     assert.equal(app.stage.canvas.width, 640);
-    assert.equal(app.stage.canvas.height, 640);
+    assert.equal(app.stage.canvas.height, 360);
     assert.equal(app.stage.overlay.style.width, '320px');
-    assert.equal(app.stage.overlay.style.height, '320px');
+    assert.equal(app.stage.overlay.style.height, '180px');
     assert.equal(window.frameCallbacks.size, 1);
 
     // In full screen, the page fills the screen
@@ -695,7 +711,7 @@ test('App.onFrame, video page', async () => {
     const app = await appMain(window);
     window.flushFrames(1000);
     assert.equal(app.lastFrame, 1000);
-    assert.deepEqual(overlayTexts(app), ['1 / 10 · Title', 'Detail: Low']);
+    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Low']);
     assert.equal(window.frameCallbacks.size, 1);
 
     // The playing film follows the audio clock, and is saved each second - the fixed detail level's frame rate is
@@ -704,7 +720,7 @@ test('App.onFrame, video page', async () => {
     window.flushFrames(1500);
     assert.equal(app.player.time, 5);
     assert.equal(app.lastFrame, 1500);
-    assert.deepEqual(overlayTexts(app), [...titleTexts, '1 / 10 · Title', 'Detail: Low · 2 fps']);
+    assert.deepEqual(overlayTexts(app), [...titleTexts, '1 / 11 · Title', 'Detail: Low · 2 fps']);
     assert.deepEqual(JSON.parse(window.sessionStorage.getItem(videoKey)), {'time': 5, 'playing': true});
     assert.equal(window.frameCallbacks.size, 1);
     app.output.context.currentTime = 5.5;
@@ -728,7 +744,7 @@ test('App.onFrame, video muted', async () => {
     window.now = 1000;
     window.flushFrames(1000);
     assert.equal(app.player.time, 0);
-    assert.deepEqual(overlayTexts(app), ['1 / 10 · Title', 'Detail: Low · Muted']);
+    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Low · Muted']);
     window.now = 6000;
     window.flushFrames(6000);
     assert.equal(app.player.time, 5);
@@ -745,7 +761,7 @@ test('App.onFrame, video paused', async () => {
     // A paused video is drawn once
     window.flushFrames(1000);
     assert.equal(app.lastFrame, null);
-    assert.deepEqual(overlayTexts(app), [...titleTexts, '1 / 10 · Title', 'Detail: Low · Paused']);
+    assert.deepEqual(overlayTexts(app), [...titleTexts, '1 / 11 · Title', 'Detail: Low · Paused']);
     assert.equal(window.frameCallbacks.size, 0);
 });
 
@@ -760,11 +776,11 @@ test('App.onFrame, detail adaptation', async () => {
 
     // The first frame has no frame rate
     window.flushFrames(1000);
-    assert.deepEqual(overlayTexts(app), ['1 / 10 · Title', 'Detail: Medium (auto)']);
+    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Medium (auto)']);
 
     // The frame rate is measured
     window.flushFrames(1050);
-    assert.deepEqual(overlayTexts(app), ['1 / 10 · Title', 'Detail: Medium (auto) · 20 fps']);
+    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Medium (auto) · 20 fps']);
 
     // A run of slow frames drops the detail level
     for (let now = 1100; now < 2500; now += 50) {
@@ -776,7 +792,7 @@ test('App.onFrame, detail adaptation', async () => {
     window.flushFrames(2500);
     assert.equal(app.level, 0);
     assert.deepEqual(app.perf, perfNew(200));
-    assert.deepEqual(overlayTexts(app), ['1 / 10 · Title', 'Detail: Low (auto)']);
+    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Low (auto)']);
 });
 
 
@@ -858,7 +874,7 @@ test('App.drawVideo', async () => {
     // The overlay - the titles (no captions), the heads-up display, and the status
     const ctx = app.stage.overlay.getContext('2d');
     assert.deepEqual(ctx.calls.slice(0, 2), [['setTransform', 2, 0, 0, 2, 0, 0], ['clearRect', 0, 0, 2048, 1448]]);
-    assert.deepEqual(overlayTexts(app), [...titleTexts, '1 / 10 · Title', 'Detail: Low · Paused']);
+    assert.deepEqual(overlayTexts(app), [...titleTexts, '1 / 11 · Title', 'Detail: Low · Paused']);
 });
 
 
@@ -871,7 +887,7 @@ test('App.drawVideo, captions', async () => {
     const texts = overlayTexts(app);
     assert.deepEqual(texts.slice(0, 3), titleTexts);
     assert.match(texts[3], /^>> NARRATOR: EVERY HUMAN /);
-    assert.deepEqual(texts.slice(-3), ['CC', '1 / 10 · Title', 'Detail: Low · Paused']);
+    assert.deepEqual(texts.slice(-3), ['CC', '1 / 11 · Title', 'Detail: Low · Paused']);
 });
 
 
@@ -883,7 +899,7 @@ test('App.drawVideo, waiting', async () => {
     app.output.context.state = 'suspended';
     assert.equal(app.player.waiting, true);
     window.flushFrames(1000);
-    assert.deepEqual(overlayTexts(app), ['1 / 10 · Title', 'Detail: Low', 'Click to play']);
+    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Low', 'Click to play']);
 
     // A click starts the sound, and the video plays
     overlayClick(app, 512, 300);
@@ -891,7 +907,7 @@ test('App.drawVideo, waiting', async () => {
     assert.equal(app.player.waiting, false);
     assert.equal(app.player.playing, true);
     window.flushFrames(1100);
-    assert.deepEqual(overlayTexts(app), ['1 / 10 · Title', 'Detail: Low · 10 fps']);
+    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Low · 10 fps']);
 });
 
 
@@ -948,10 +964,11 @@ test('App.controls, video page', async () => {
     await navigate(window, '#page=video&quality=low&fullscreen');
     const calls = recordHandlers(app);
 
-    // The buttons
+    // The buttons, and the end card's replay button
     for (const element of window.document.querySelectorAll('.controls button')) {
         element.click();
     }
+    app.stage.ui.replay.click();
 
     // The volume and the detail menu
     const {ui, element} = app.stage;
@@ -967,7 +984,7 @@ test('App.controls, video page', async () => {
     element.dispatchEvent(new window.PointerEvent('pointermove'));
     assert.deepEqual(calls, [
         ['onPlay'], ['onChapter', -1], ['onChapter', 1], ['onToggle', 'sound'], ['onToggle', 'captions'], ['onEnterVR'], ['onFullscreen'],
-        ['onVolume', 0.35], ['onQuality', 'high'],
+        ['onRestart'], ['onVolume', 0.35], ['onQuality', 'high'],
         ['onScrubStart', 'pointerdown'], ['onScrubMove', 'pointermove'], ['onScrubEnd'], ['onScrubEnd'], ['onScrubLeave'],
         ['onActivity']
     ]);
@@ -1102,16 +1119,37 @@ test('App.onFullscreen', async () => {
     window.flushFrames(1000);
     const {document} = window;
 
-    // Without full screen, nothing happens
+    // Without the Fullscreen API (an iPhone's browser), the stage fills the window
     app.onFullscreen();
     assert.equal(document.fullscreenElement, undefined);
+    assert.equal(app.fullWindow, true);
+    assert.equal(app.stage.element.className, 'stage full-window');
+    assert.equal(app.stage.overlay.style.height, '768px');
+    window.flushFrames(1500);
+    assert.equal(app.stage.ui.fullscreen.getAttribute('data-icon'), 'exitFullscreen');
+
+    // The page drawn again stays in the full window - another page leaves it
+    await navigate(window, '#page=video&quality=medium');
+    assert.equal(app.stage.element.className, 'stage full-window');
+    await navigate(window, '#page=about');
+    assert.equal(app.fullWindow, false);
+    await navigate(window, '#page=video&quality=low');
+    assert.equal(app.stage.element.className, 'stage');
+
+    // The stage leaves the full window
+    app.onFullscreen();
+    app.onFullscreen();
+    assert.equal(app.fullWindow, false);
+    assert.equal(app.stage.element.className, 'stage');
+    assert.equal(app.stage.overlay.style.height, '724px');
 
     // The stage fills the screen, and leaves it
     fullscreenMock(window);
     app.onFullscreen();
     assert.equal(document.fullscreenElement, app.stage.element);
+    assert.equal(app.fullWindow, false);
     window.flushFrames(2000);
-    assert.equal(app.stage.ui.fullscreen, null);
+    assert.equal(app.stage.ui.fullscreen.getAttribute('data-icon'), 'exitFullscreen');
     app.onFullscreen();
     assert.equal(document.fullscreenElement, null);
 
@@ -1120,6 +1158,21 @@ test('App.onFullscreen', async () => {
     app.onFullscreen();
     await settled();
     assert.equal(document.fullscreenElement, app.stage.element);
+});
+
+
+test('App.onEscape', async () => {
+    const window = windowNew('#page=video&quality=low');
+    const app = await appMain(window);
+
+    // Escape leaves the full window - and otherwise does nothing
+    app.onFullscreen();
+    app.onEscape();
+    assert.equal(app.fullWindow, false);
+    assert.equal(app.stage.element.className, 'stage');
+    app.onEscape();
+    assert.equal(app.fullWindow, false);
+    assert.equal(app.stage.element.className, 'stage');
 });
 
 
@@ -1152,7 +1205,7 @@ test('App.onScrubMove', async () => {
 
     // Hovering shows the tip - the time and the chapter there - and doesn't move the film
     timelineEvent(app, 'pointermove', 18 + 241);
-    assert.equal(tip.textContent, '1:27 · Outbound');
+    assert.equal(tip.textContent, '1:35 · Outbound');
     assert.equal(tip.style.left, '241px');
     assert.equal(tip.classList.contains('shown'), true);
     assert.equal(app.player.time, 10);
@@ -1163,7 +1216,7 @@ test('App.onScrubMove', async () => {
     timelineEvent(app, 'pointermove', 0);
     assert.deepEqual([tip.textContent, tip.style.left], ['0:00 · Title', '50px']);
     timelineEvent(app, 'pointermove', 2000);
-    assert.deepEqual([tip.textContent, tip.style.left], ['5:48 · The End', '914px']);
+    assert.deepEqual([tip.textContent, tip.style.left], ['6:20 · The End', '914px']);
 
     // Scrubbing moves the film
     timelineEvent(app, 'pointerdown', 18);
@@ -1247,16 +1300,17 @@ test('App.updateControls', async () => {
 
     // The film plays - the timeline, the time, and the controls' states
     assert.deepEqual(controlStates(app), {
-        'play': 'pause', 'sound': 'sound', 'volume': '100', 'time': '0:00 / 5:48', 'captions': 'false', 'quality': 'low', 'idle': false
+        'play': 'pause', 'sound': 'sound', 'volume': '100', 'time': '0:00 / 6:20', 'captions': 'false', 'quality': 'low', 'idle': false,
+        'replay': false
     });
     assert.deepEqual([ui.play.getAttribute('aria-label'), ui.play.getAttribute('title')], ['Pause', 'Pause (Space)']);
     assert.deepEqual([ui.played.style.width, ui.thumb.style.left], ['0%', '0%']);
-    assert.deepEqual([ui.timeline.getAttribute('aria-valuenow'), ui.timeline.getAttribute('aria-valuetext')], ['0', '0:00 of 5:48, Title']);
+    assert.deepEqual([ui.timeline.getAttribute('aria-valuenow'), ui.timeline.getAttribute('aria-valuetext')], ['0', '0:00 of 6:20, Title']);
     assert.equal(ui.fullscreen.getAttribute('data-icon'), 'fullscreen');
 
     // Paused, muted, quieter, with captions, at a fixed detail, in full screen
     app.onPlay();
-    app.onSeek(87);
+    app.onSeek(95);
     app.onToggle('sound');
     app.onVolume(0);
     app.onToggle('captions');
@@ -1264,18 +1318,25 @@ test('App.updateControls', async () => {
     app.onFullscreen();
     window.flushFrames(1100);
     assert.deepEqual(controlStates(app), {
-        'play': 'play', 'sound': 'muted', 'volume': '0', 'time': '1:27 / 5:48', 'captions': 'true', 'quality': 'high', 'idle': false
+        'play': 'play', 'sound': 'muted', 'volume': '0', 'time': '1:35 / 6:20', 'captions': 'true', 'quality': 'high', 'idle': false,
+        'replay': false
     });
     assert.deepEqual([ui.played.style.width, ui.thumb.style.left], ['25%', '25%']);
-    assert.equal(ui.timeline.getAttribute('aria-valuetext'), '1:27 of 5:48, Outbound');
+    assert.equal(ui.timeline.getAttribute('aria-valuetext'), '1:35 of 6:20, Outbound');
     assert.deepEqual(
         [ui.fullscreen.getAttribute('data-icon'), ui.fullscreen.getAttribute('title')], ['exitFullscreen', 'Exit full screen (F)']
     );
 
-    // The film's end - replay it
+    // The film's end - replay it, with the play button or the end card's
     app.onSeek(reel.duration);
     window.flushFrames(1200);
     assert.equal(controlStates(app).play, 'replay');
+    assert.equal(controlStates(app).replay, true);
+    app.onRestart();
+    window.flushFrames(1300);
+    assert.equal(controlStates(app).replay, false);
+    app.onSeek(reel.duration);
+    window.flushFrames(1400);
 
     // A playing film doesn't hide its controls while the pointer is down, or while it waits for its sound
     app.onToggle('sound');
@@ -1452,19 +1513,19 @@ test('App.onEnterVR', async () => {
     assert.equal(app.vr, null);
     assert.equal(window.frameCallbacks.size, 1);
     window.flushFrames(3000);
-    assert.deepEqual(overlayTexts(app).slice(-2), ['1 / 10 · Title', 'Detail: Low · Paused']);
+    assert.deepEqual(overlayTexts(app).slice(-2), ['1 / 11 · Title', 'Detail: Low · Paused']);
 });
 
 
 test('App.onEnterVR, end credits', async () => {
     const window = windowNew('#page=video&quality=low', true);
-    window.sessionStorage.setItem(videoKey, JSON.stringify({'time': 334, 'playing': false}));
+    window.sessionStorage.setItem(videoKey, JSON.stringify({'time': 359.78, 'playing': false}));
     const app = await appMain(window);
     await app.onEnterVR();
 
     // The panel's key includes the credits roll's progress, so that the panel is redrawn as the credits roll
     assert.equal(app.vr.frameFn(0).panel.key, JSON.stringify([[[filmCredits(), 20, 960]], null]));
-    app.player.seek(334.5);
+    app.player.seek(360.25);
     assert.equal(app.vr.frameFn(0).panel.key, JSON.stringify([[[filmCredits(), 20, 1000]], null]));
 });
 
@@ -1550,7 +1611,8 @@ test('videoKeys', async () => {
     const calls = recordHandlers(app);
     const digits = [...'0123456789'];
     const keys = [
-        ' ', 'k', 'ArrowLeft', 'ArrowRight', 'J', 'l', 'Home', 'End', ...digits, 'p', 'N', 'ArrowUp', 'ArrowDown', 'R', 'm', 'c', 'q', 'f'
+        ' ', 'k', 'ArrowLeft', 'ArrowRight', 'J', 'l', 'Home', 'End', ...digits, 'p', 'N', 'ArrowUp', 'ArrowDown', 'R', 'm', 'c', 'q', 'f',
+        'Escape'
     ];
     assert.deepEqual(keys.map((key) => key.toLowerCase()).sort(), Object.keys(videoKeys).sort());
     for (const key of keys) {
@@ -1560,7 +1622,7 @@ test('videoKeys', async () => {
         ['onPlay'], ['onPlay'], ['onSeek', 95], ['onSeek', 105], ['onSeek', 90], ['onSeek', 110], ['onSeek', 0], ['onSeek', reel.duration],
         ...digits.map((digit) => ['onSeek', reel.duration * Number(digit) / 10]),
         ['onChapter', -1], ['onChapter', 1], ['onVolume', 0.6], ['onVolume', 0.4], ['onRestart'], ['onToggle', 'sound'],
-        ['onToggle', 'captions'], ['onQuality'], ['onFullscreen']
+        ['onToggle', 'captions'], ['onQuality'], ['onFullscreen'], ['onEscape']
     ]);
 });
 

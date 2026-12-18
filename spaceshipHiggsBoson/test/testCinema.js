@@ -157,7 +157,7 @@ test('cinemaTypes', () => {
     assert.deepEqual(cinemaTypes.CinemaEffectWobbleTarget.enum.values.map((value) => value.name), ['volume', 'pitch', 'filter']);
     assert.deepEqual(cinemaTypes.CinemaMove.enum.values.map((value) => value.name), ['static', 'dolly', 'orbit', 'track']);
     assert.deepEqual(cinemaTypes.CinemaEase.enum.values.map((value) => value.name), ['linear', 'easeIn', 'easeOut', 'easeInOut']);
-    assert.deepEqual(cinemaTypes.CinemaTitleStyle.enum.values.map((value) => value.name), ['main', 'subtitle', 'credit', 'roll']);
+    assert.deepEqual(cinemaTypes.CinemaTitleStyle.enum.values.map((value) => value.name), ['main', 'subtitle', 'credit', 'roll', 'time']);
     assert.deepEqual(cinemaTypes.CinemaVector.typedef.attr, {'lenEq': 3});
 });
 
@@ -166,18 +166,19 @@ test('cinemaReel', () => {
     // The film's reel - its validated model (a copy) and its timeline
     assert.notEqual(reel.film, filmModel);
     assert.deepEqual(reel.film, filmModel);
-    assert.equal(reel.duration, 348);
+    assert.equal(reel.duration, 380);
     assert.deepEqual(reel.scenes, [
         {'start': 0, 'duration': 16, 'shotStarts': [0]},
         {'start': 16, 'duration': 38, 'shotStarts': [16, 24, 33, 39, 47]},
         {'start': 54, 'duration': 22, 'shotStarts': [54, 61, 66, 71]},
         {'start': 76, 'duration': 44, 'shotStarts': [76, 83, 93, 98, 106]},
         {'start': 120, 'duration': 40, 'shotStarts': [120, 134, 148]},
-        {'start': 160, 'duration': 32, 'shotStarts': [160, 169, 178, 185]},
-        {'start': 192, 'duration': 44, 'shotStarts': [192, 199, 209, 214, 225]},
-        {'start': 236, 'duration': 56, 'shotStarts': [236, 252, 264, 278]},
-        {'start': 292, 'duration': 24, 'shotStarts': [292, 300, 308]},
-        {'start': 316, 'duration': 32, 'shotStarts': [316]}
+        {'start': 160, 'duration': 16, 'shotStarts': [160, 168]},
+        {'start': 176, 'duration': 40, 'shotStarts': [176, 186, 196, 206]},
+        {'start': 216, 'duration': 52, 'shotStarts': [216, 223, 233, 238, 247, 257]},
+        {'start': 268, 'duration': 56, 'shotStarts': [268, 284, 296, 310]},
+        {'start': 324, 'duration': 24, 'shotStarts': [324, 332, 340]},
+        {'start': 348, 'duration': 32, 'shotStarts': [348]}
     ]);
 
     // The test film's reel
@@ -280,16 +281,16 @@ test('cinemaReel, errors', () => {
 
 test('cinemaSceneIndex', () => {
     assert.deepEqual(
-        [-1, 0, 15.99, 16, 53.99, 54, 76, 120, 160, 192, 236, 292, 315.99, 316, 326, 500].map((time) => cinemaSceneIndex(reel, time)),
-        [0, 0, 0, 1, 1, 2, 3, 4, 5, 6, 7, 8, 8, 9, 9, 9]
+        [-1, 0, 15.99, 16, 53.99, 54, 76, 120, 160, 176, 216, 268, 323.99, 324, 348, 358, 500].map((time) => cinemaSceneIndex(reel, time)),
+        [0, 0, 0, 1, 1, 2, 3, 4, 5, 6, 7, 8, 8, 9, 10, 10, 10]
     );
 });
 
 
 test('cinemaCuts', () => {
     assert.deepEqual(cinemaCuts(reel), [
-        16, 24, 33, 39, 47, 54, 61, 66, 71, 76, 83, 93, 98, 106, 120, 134, 148, 160, 169, 178, 185, 192, 199, 209, 214, 225, 236,
-        252, 264, 278, 292, 300, 308, 316
+        16, 24, 33, 39, 47, 54, 61, 66, 71, 76, 83, 93, 98, 106, 120, 134, 148, 160, 168, 176, 186, 196, 206, 216, 223, 233, 238,
+        247, 257, 268, 284, 296, 310, 324, 332, 340, 348
     ]);
     assert.deepEqual(cinemaCuts(testReel), [4, 8, 10]);
     assert.deepEqual(cinemaCuts(plainReel), []);
@@ -333,7 +334,7 @@ test('cinemaLines', () => {
 test('cinemaLines, the film', () => {
     // The film casts every speaker's voice, and its variables fill every placeholder
     const lines = cinemaLines(reel, -1, reel.duration, filmVariables);
-    assert.equal(lines.length, 83);
+    assert.equal(lines.length, 87);
     assert.deepEqual(lines.filter((line) => line.actor === null), []);
     assert.deepEqual(lines.filter((line) => line.text.includes('{')), []);
     assert.deepEqual(lines[0], {
@@ -365,7 +366,7 @@ test('cinemaSounds', () => {
     assert.deepEqual(cinemaSounds(plainReel, -1, 4), []);
 
     // The film's sound cues - the countdown's last beeps
-    assert.equal(cinemaSounds(reel, -1, reel.duration).length, 81);
+    assert.equal(cinemaSounds(reel, -1, reel.duration).length, 83);
     assert.deepEqual(cinemaSounds(reel, 70.5, 75.99).map((sound) => [sound.time, sound.sound]), [
         [71, 'blip'], [72, 'blip'], [73, 'blip'], [74, 'blip'], [75, 'blip']
     ]);
@@ -375,8 +376,8 @@ test('cinemaSounds', () => {
 test('cinemaMusic', () => {
     assert.deepEqual(cinemaMusic(reel, -1, reel.duration), [
         {'time': 0, 'cue': 'title'}, {'time': 16, 'cue': 'construction'}, {'time': 54, 'cue': 'countdown'},
-        {'time': 76, 'cue': 'outbound'}, {'time': 120, 'cue': 'arrival'}, {'time': 160, 'cue': 'alpha'}, {'time': 192, 'cue': 'homeward'},
-        {'time': 236, 'cue': 'earthrise'}, {'time': 292, 'cue': 'home'}, {'time': 316, 'cue': 'end'}
+        {'time': 76, 'cue': 'outbound'}, {'time': 120, 'cue': 'arrival'}, {'time': 160, 'cue': 'alpha'}, {'time': 176, 'cue': 'survey'},
+        {'time': 216, 'cue': 'homeward'}, {'time': 268, 'cue': 'earthrise'}, {'time': 324, 'cue': 'home'}, {'time': 348, 'cue': 'end'}
     ]);
     assert.deepEqual(cinemaMusic(reel, 16, 76), [{'time': 54, 'cue': 'countdown'}, {'time': 76, 'cue': 'outbound'}]);
     assert.deepEqual(cinemaMusic(testReel, 0, 11), [{'time': 2, 'cue': 'theme'}, {'time': 5, 'cue': 'chase'}]);
@@ -387,7 +388,7 @@ test('cinemaMusic', () => {
 test('cinemaMusicAt', () => {
     assert.deepEqual(cinemaMusicAt(reel, 0), {'time': 0, 'cue': 'title'});
     assert.deepEqual(cinemaMusicAt(reel, 70), {'time': 54, 'cue': 'countdown'});
-    assert.deepEqual(cinemaMusicAt(reel, 326), {'time': 316, 'cue': 'end'});
+    assert.deepEqual(cinemaMusicAt(reel, 358), {'time': 348, 'cue': 'end'});
     assert.equal(cinemaMusicAt(testReel, 1.99), null);
     assert.deepEqual(cinemaMusicAt(testReel, 2), {'time': 2, 'cue': 'theme'});
     assert.deepEqual(cinemaMusicAt(testReel, 4.99), {'time': 2, 'cue': 'theme'});
@@ -617,13 +618,13 @@ test('cinemaFrame, the film', () => {
     assert.equal(wideFrame.actors.ship.label, 'ISV Scalar Dawn (enlarged)');
 
     // Home - fading out
-    assertClose(cinemaFrame(reel, 315.25, filmVariables).fade, 0.5);
+    assertClose(cinemaFrame(reel, 347.25, filmVariables).fade, 0.5);
 
-    // The end - the end titles, as the camera orbits below the stars of the Milky Way's center
+    // The end - the end credits roll, as the camera orbits below the stars of the Milky Way's center
     const endAngle = (4 - 28 * 3 / 32) * Math.PI / 180;
-    assertClose(cinemaFrame(reel, 319, filmVariables), {
-        'time': 319,
-        'sceneIndex': 9,
+    assertClose(cinemaFrame(reel, 351, filmVariables), {
+        'time': 351,
+        'sceneIndex': 10,
         'scene': 'end',
         'sceneTitle': 'The End',
         'sceneTime': 3,
@@ -636,21 +637,20 @@ test('cinemaFrame, the film', () => {
         'camera': {'eye': [10 * Math.cos(endAngle), -3, -10 * Math.sin(endAngle)], 'target': [0, 0, 0], 'lens': 1},
         'actors': {},
         'fade': 0,
-        'titles': [
-            {'style': 'main', 'text': 'Spaceship Higgs-Boson', 'opacity': 1, 'progress': 0.5},
-            {'style': 'subtitle', 'text': 'The End', 'opacity': 1, 'progress': 0.5},
-            {'style': 'credit', 'text': 'The voyage of the ISV Scalar Dawn - a theoretical mission', 'opacity': 1, 'progress': 0.5}
-        ],
+        'titles': [{'style': 'roll', 'text': filmCredits(), 'opacity': 1, 'progress': 2.5 / 23.5}],
         'dialogue': null
     });
 
-    // The end credits roll, and the film fades out
-    assertClose(cinemaFrame(reel, 334, filmVariables).titles, [
-        {'style': 'roll', 'text': filmCredits(), 'opacity': 1, 'progress': 0.48}
-    ]);
-    const lastFrame = cinemaFrame(reel, 347, filmVariables);
-    assert.deepEqual(lastFrame.titles, []);
-    assertClose(lastFrame.fade, 0.5);
+    // The end titles hold to the film's last frame, which doesn't fade out
+    const endTitles = (opacity, progress) => [
+        {'style': 'main', 'text': 'Spaceship Higgs-Boson', opacity, progress},
+        {'style': 'subtitle', 'text': 'The End', opacity, progress},
+        {'style': 'credit', 'text': 'The voyage of the ISV Scalar Dawn - a theoretical mission', opacity, progress}
+    ];
+    assertClose(cinemaFrame(reel, 379, filmVariables).titles, endTitles(1, 7 / 8));
+    const lastFrame = cinemaFrame(reel, 380, filmVariables);
+    assertClose(lastFrame.titles, endTitles(1, 1));
+    assert.equal(lastFrame.fade, 0);
 
     // Every frame - the fade and the titles' opacities are 0 to 1, and the variables fill every placeholder
     for (let time = 0; time <= reel.duration; time += 0.5) {
@@ -668,7 +668,7 @@ test('cinemaCast', () => {
         'actors': [
             {
                 'name': 'ship',
-                'scenes': ['Construction', 'Countdown', 'Outbound', 'Arrival', 'α Centauri', 'Homeward', 'Earthrise', 'Home'],
+                'scenes': ['Construction', 'Countdown', 'Outbound', 'Arrival', 'α Centauri', 'The Survey', 'Homeward', 'Earthrise', 'Home'],
                 'beats': [
                     'assemble', 'power', 'bubble', 'ignite', 'cutoff', 'turnover', 'fluctuate', 'reignite', 'shutdown', 'about', 'misfire'
                 ]
@@ -679,18 +679,21 @@ test('cinemaCast', () => {
             {'speaker': 'Tug', 'actor': 'michael', 'lines': 2, 'scenes': ['Construction']},
             {'speaker': 'Engineer', 'actor': 'robert', 'lines': 3, 'scenes': ['Construction']},
             {
-                'speaker': 'Commander', 'actor': 'helen', 'lines': 15,
-                'scenes': ['Construction', 'Countdown', 'Outbound', 'Arrival', 'α Centauri', 'Homeward', 'Earthrise', 'Home']
+                'speaker': 'Commander', 'actor': 'helen', 'lines': 16,
+                'scenes': ['Construction', 'Countdown', 'Outbound', 'Arrival', 'α Centauri', 'The Survey', 'Homeward', 'Earthrise', 'Home']
             },
             {'speaker': 'Flight', 'actor': 'james', 'lines': 6, 'scenes': ['Countdown', 'Outbound', 'Homeward']},
-            {'speaker': 'Collider', 'actor': 'kate', 'lines': 2, 'scenes': ['Countdown', 'Homeward']},
-            {'speaker': 'FIDO', 'actor': 'david', 'lines': 7, 'scenes': ['Countdown', 'Outbound', 'Homeward', 'Earthrise']},
+            {'speaker': 'Collider', 'actor': 'kate', 'lines': 3, 'scenes': ['Countdown', 'Homeward']},
+            {'speaker': 'FIDO', 'actor': 'david', 'lines': 8, 'scenes': ['Countdown', 'Outbound', 'Homeward', 'Earthrise']},
             {'speaker': 'Field', 'actor': 'thomas', 'lines': 5, 'scenes': ['Countdown', 'Outbound', 'Earthrise']},
             {'speaker': 'Surgeon', 'actor': 'grace', 'lines': 3, 'scenes': ['Countdown', 'Outbound', 'Homeward']},
             {'speaker': 'Launch', 'actor': 'michael', 'lines': 6, 'scenes': ['Countdown', 'Outbound']},
             {'speaker': 'CAPCOM', 'actor': 'sarah', 'lines': 7, 'scenes': ['Outbound', 'α Centauri', 'Homeward', 'Earthrise', 'Home']},
-            {'speaker': 'Pilot', 'actor': 'female', 'lines': 14, 'scenes': ['Outbound', 'Arrival', 'α Centauri', 'Homeward', 'Earthrise']},
-            {'speaker': 'Science', 'actor': 'amy', 'lines': 5, 'scenes': ['Arrival', 'α Centauri', 'Earthrise']}
+            {
+                'speaker': 'Pilot', 'actor': 'female', 'lines': 15,
+                'scenes': ['Outbound', 'Arrival', 'α Centauri', 'The Survey', 'Homeward', 'Earthrise']
+            },
+            {'speaker': 'Science', 'actor': 'amy', 'lines': 5, 'scenes': ['Arrival', 'The Survey', 'Earthrise']}
         ]
     });
 
@@ -839,10 +842,25 @@ test('cinemaStoryboard, the film', () => {
         storyboard.map((scene) => [scene.name, scene.start, scene.duration, scene.shots.length]),
         [
             ['title', 0, 16, 1], ['construction', 16, 38, 5], ['countdown', 54, 22, 4], ['outbound', 76, 44, 5],
-            ['arrival', 120, 40, 3], ['alpha', 160, 32, 4], ['homeward', 192, 44, 5], ['earthrise', 236, 56, 4], ['home', 292, 24, 3],
-            ['end', 316, 32, 1]
+            ['arrival', 120, 40, 3], ['alpha', 160, 16, 2], ['survey', 176, 40, 4], ['homeward', 216, 52, 6], ['earthrise', 268, 56, 4],
+            ['home', 324, 24, 3], ['end', 348, 32, 1]
         ]
     );
+
+    // The survey - a month in orbit each shot, faded in from the last, with its time card and its report
+    const survey = storyboard.find((scene) => scene.name === 'survey');
+    assert.deepEqual(survey.shots.map((shot) => [shot.set, shot.lighting, shot.fadeIn, shot.fadeOut]), [
+        ['alphaWide', 'month2', 1, 0.8],
+        ['alphaClose', 'month4', 1, 0.8],
+        ['alphaClose', 'month5', 1, 0.8],
+        ['alphaWide', 'month6', 1, null]
+    ]);
+    assert.deepEqual(survey.shots.map((shot) => shot.dialogue.map((line) => line.text)), [
+        ['Month two. Probes are down on three moons.'],
+        ['Month four. The first spectra are headed home.'],
+        ['Two shadows on everything.'],
+        ['Survey complete. Coming home.']
+    ]);
 
     // Outbound - its lines span its shots, and are filled at their first moment in each shot
     const [, , , outbound] = storyboard;
@@ -1073,7 +1091,8 @@ test('cinemaOverlay', () => {
             {'style': 'chapter', 'chapter': 2, 'text': 'Construction', 'opacity': 0.25},
             {'style': 'main', 'text': 'Spaceship', 'opacity': 1},
             {'style': 'subtitle', 'text': 'The Voyage', 'opacity': 0.75},
-            {'style': 'credit', 'text': 'A mission', 'opacity': 0.5}
+            {'style': 'credit', 'text': 'A mission', 'opacity': 0.5},
+            {'style': 'time', 'text': 'Month 2', 'opacity': 1}
         ],
         'dialogue': {'speaker': 'Flight', 'text': 'Go for ignition.'}
     };
@@ -1087,6 +1106,7 @@ test('cinemaOverlay', () => {
         ['fillText', 'SPACESHIP', 400, 171],
         ['fillText', 'THE VOYAGE', 400, 209],
         ['fillText', 'A mission', 400, 237],
+        ['fillText', 'MONTH 2', 32, 84],
         ['fillRect', 208.6, 364, 382.8, 32],
         ['fillText', '>> FLIGHT: GO FOR IGNITION.', 400, 388],
         ['beginPath'],
@@ -1100,6 +1120,7 @@ test('cinemaOverlay', () => {
         ['SPACESHIP', '#eeeeee', 'bold 48px Font', 'center'],
         ['THE VOYAGE', '#7fd8ff', 'bold 18px Font', 'center'],
         ['A mission', '#999999', '14px Font', 'center'],
+        ['MONTH 2', '#7fd8ff', 'bold 18px Font', 'start'],
         ['>> FLIGHT: GO FOR IGNITION.', '#ffffff', '22px Menlo, Consolas, monospace', 'center'],
         ['CC', '#eeeeee', 'bold 11px Font', 'center']
     ]);
@@ -1112,6 +1133,7 @@ test('cinemaOverlay', () => {
         ['fillText', 1, '#eeeeee'],
         ['fillText', 0.75, '#7fd8ff'],
         ['fillText', 0.5, '#999999'],
+        ['fillText', 1, '#7fd8ff'],
         ['fillRect', 1, 'rgba(0,0,0,0.85)'],
         ['fillText', 1, '#ffffff'],
         ['fillText', 1, '#eeeeee']
@@ -1131,7 +1153,8 @@ test('cinemaOverlay, narrow', () => {
             {'style': 'chapter', 'chapter': 3, 'text': 'Outbound', 'opacity': 1},
             {'style': 'main', 'text': 'Title', 'opacity': 1},
             {'style': 'subtitle', 'text': 'Sub', 'opacity': 1},
-            {'style': 'credit', 'text': 'Credit', 'opacity': 1}
+            {'style': 'credit', 'text': 'Credit', 'opacity': 1},
+            {'style': 'time', 'text': 'Month 6', 'opacity': 1}
         ],
         'dialogue': {'speaker': 'CAPCOM', 'text': 'Signal delay now 4.4 years.'}
     };
@@ -1142,6 +1165,7 @@ test('cinemaOverlay, narrow', () => {
         ['fillText', 'TITLE', 180, 114],
         ['fillText', 'SUB', 180, 152],
         ['fillText', 'Credit', 180, 180],
+        ['fillText', 'MONTH 6', 16, 28],
         ['fillRect', 52.5, 232, 255, 27],
         ['fillText', '>> CAPCOM: SIGNAL DELAY', 180, 251],
         ['fillRect', 98.4, 259, 163.2, 27],
@@ -1157,6 +1181,7 @@ test('cinemaOverlay, narrow', () => {
         ['TITLE', '#eeeeee', 'bold 24px Font', 'center'],
         ['SUB', '#7fd8ff', 'bold 14px Font', 'center'],
         ['Credit', '#999999', '10px Font', 'center'],
+        ['MONTH 6', '#7fd8ff', 'bold 13px Font', 'start'],
         ['>> CAPCOM: SIGNAL DELAY', '#ffffff', '17px Menlo, Consolas, monospace', 'center'],
         ['NOW 4.4 YEARS.', '#ffffff', '17px Menlo, Consolas, monospace', 'center'],
         ['CC', '#eeeeee', 'bold 11px Font', 'center']
