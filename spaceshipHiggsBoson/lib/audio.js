@@ -24,6 +24,10 @@ const duckVolume = 0.45;
 const duckSeconds = 0.15;
 
 
+// How quickly the volume changes (a time constant, in seconds) - quickly, but without a click
+const volumeSeconds = 0.02;
+
+
 // The voices' gain - speech is quieter than music, so it's made louder, and limited so that its peaks don't clip
 const voiceGain = 2;
 const voiceLimit = -3;
@@ -36,9 +40,11 @@ const radioHigh = 3000;
 
 /**
  * The audio output - its audio context is created when it's first started (at a click, so that the browser lets the
- * audio start)
+ * audio start). Its sound is media, like a video's, so that a phone's silent switch doesn't mute it.
  *
  * @property {?AudioContext} context - The audio context - null until the output is started
+ * @property {number} volume - The volume (0 to 1)
+ * @property {?GainNode} main - The node that the buses mix into - its gain is the volume
  * @property {?GainNode} music - The node that the score plays into - it's quieter under the dialogue
  * @property {?GainNode} voice - The node that the voices play into - louder, and limited
  * @property {?BiquadFilterNode} radio - The node that the voices heard over the radio play into - band-limited, into
@@ -49,11 +55,13 @@ export class Output {
     /**
      * Create an audio output
      *
-     * @param {Window} window - The window - its AudioContext class
+     * @param {Window} window - The window - its AudioContext class, and its navigator's audio session
      */
     constructor(window) {
         this.window = window;
         this.context = null;
+        this.volume = 1;
+        this.main = null;
         this.music = null;
         this.voice = null;
         this.radio = null;
@@ -68,9 +76,18 @@ export class Output {
      */
     start() {
         if (this.context === null) {
+            // A phone's silent switch mutes a page's "ambient" sound - the film's is "playback", like a video's
+            const audioSession = this.window.navigator?.audioSession ?? null;
+            if (audioSession !== null) {
+                audioSession.type = 'playback';
+            }
+
+            // The buses, mixed into the main gain
             const context = new this.window.AudioContext({'latencyHint': 'playback', sampleRate});
             const main = context.createGain();
+            main.gain.value = this.volume;
             main.connect(context.destination);
+            this.main = main;
             this.music = context.createGain();
             this.music.gain.value = this.isDucked ? duckVolume : 1;
             this.music.connect(main);
@@ -114,6 +131,18 @@ export class Output {
      */
     get time() {
         return this.context.currentTime;
+    }
+
+    /**
+     * Set the volume
+     *
+     * @param {number} volume - The volume (0 to 1)
+     */
+    setVolume(volume) {
+        this.volume = volume;
+        if (this.context !== null) {
+            this.main.gain.setTargetAtTime(volume, this.context.currentTime, volumeSeconds);
+        }
     }
 
     /**

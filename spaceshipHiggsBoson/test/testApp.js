@@ -21,7 +21,7 @@ const viewerKey = 'spaceshipHiggsBoson-viewer';
 
 
 // The video's control buttons
-const videoButtons = ['Play / Pause', 'Restart', 'Previous chapter', 'Next chapter', 'Mute', 'CC', 'Detail'];
+const videoLabels = ['Play', 'Previous chapter', 'Next chapter', 'Mute', 'Volume', 'Captions', 'Detail'];
 
 
 // The viewer's specifications panel texts (with the drive running)
@@ -94,6 +94,52 @@ function buttonTexts(window) {
 }
 
 
+// The labels of the video's controls - its buttons, its volume, and its detail menu
+function controlLabels(window) {
+    return [...window.document.querySelectorAll('.controls button, .controls input, .controls select')]
+        .map((element) => element.getAttribute('aria-label'));
+}
+
+
+// Let a window's document go full screen - the stage fills the screen until it exits, and the requests reject if
+// "error" is true
+function fullscreenMock(window, error = false) {
+    const {document} = window;
+    document.fullscreenEnabled = true;
+    document.fullscreenElement = null;
+    const change = (element) => {
+        document.fullscreenElement = element;
+        document.dispatchEvent(new window.Event('fullscreenchange'));
+        return error ? Promise.reject(new Error('denied')) : Promise.resolve();
+    };
+    window.HTMLElement.prototype.requestFullscreen = () => change(document.querySelector('.stage'));
+    document.exitFullscreen = () => change(null);
+}
+
+
+// Dispatch a pointer event to the video's timeline, which is 964 pixels wide from x 18
+function timelineEvent(app, type, clientX) {
+    const {timeline} = app.stage.ui;
+    timeline.getBoundingClientRect = () => ({'left': 18, 'width': 964});
+    timeline.dispatchEvent(new app.window.PointerEvent(type, {'pointerId': 9, clientX, 'clientY': 700}));
+}
+
+
+// The video's control bar's states - each button's icon, the time, and the other controls' values
+function controlStates(app) {
+    const {ui} = app.stage;
+    return {
+        'play': ui.play.getAttribute('data-icon'),
+        'sound': ui.sound.getAttribute('data-icon'),
+        'volume': ui.volume.value,
+        'time': ui.time.textContent,
+        'captions': ui.captions.getAttribute('aria-pressed'),
+        'quality': ui.quality.value,
+        'idle': app.stage.element.classList.contains('idle')
+    };
+}
+
+
 // Dispatch a pointer event to the stage's overlay canvas
 function pointerEvent(app, type, clientX, clientY) {
     app.stage.overlay.dispatchEvent(new app.window.PointerEvent(type, {'pointerId': 7, clientX, clientY}));
@@ -118,9 +164,13 @@ function keyDown(window, key, modifiers) {
 // Replace the application's handlers with ones that record their calls - each [name, ...args]
 function recordHandlers(app) {
     const calls = [];
-    for (const handlerName of ['onChapter', 'onEnterVR', 'onPlay', 'onQuality', 'onReset', 'onRestart', 'onRotate', 'onToggle', 'onZoom']) {
+    const handlerNames = [
+        'onActivity', 'onChapter', 'onEnterVR', 'onFullscreen', 'onPlay', 'onQuality', 'onReset', 'onRestart', 'onRotate',
+        'onScrubEnd', 'onScrubLeave', 'onScrubMove', 'onScrubStart', 'onSeek', 'onToggle', 'onVolume', 'onZoom'
+    ];
+    for (const handlerName of handlerNames) {
         app[handlerName] = (...args) => {
-            calls.push([handlerName, ...args]);
+            calls.push([handlerName, ...args.map((arg) => (arg instanceof app.window.Event ? arg.type : arg))]);
         };
     }
     return calls;
@@ -290,6 +340,15 @@ test('App', () => {
     assert.equal(app.voices.picovoxURL, import.meta.resolve('picovox/lib/index.js'));
     assert.equal(app.voices.output, app.output);
     assert.equal(app.player.output, app.output);
+    assert.equal(app.output.volume, 1);
+});
+
+
+test('App, volume', () => {
+    const window = windowNew();
+    window.localStorage.setItem(settingsKey, JSON.stringify({'volume': 0.4}));
+    const app = new App(window);
+    assert.equal(app.output.volume, 0.4);
 });
 
 
@@ -299,7 +358,7 @@ test('App.main', async () => {
     assert.equal(window.document.title, appTitle);
     assert.equal(app.isVRSupported, true);
     assert.equal(app.page, 'video');
-    assert.deepEqual(buttonTexts(window), [...videoButtons, 'Enter VR']);
+    assert.deepEqual(controlLabels(window), [...videoLabels, 'Enter VR']);
 });
 
 
@@ -307,7 +366,22 @@ test('App.main, VR unsupported', async () => {
     const window = windowNew('#page=video&quality=low');
     const app = await appMain(window);
     assert.equal(app.isVRSupported, false);
-    assert.deepEqual(buttonTexts(window), videoButtons);
+    assert.deepEqual(controlLabels(window), videoLabels);
+});
+
+
+test('App.main, fullscreenchange', async () => {
+    const window = windowNew('#page=video&quality=low');
+    window.sessionStorage.setItem(videoKey, JSON.stringify({'time': 0, 'playing': false}));
+    fullscreenMock(window);
+    const app = await appMain(window);
+    window.flushFrames(1000);
+
+    // The page fills the screen - it's resized and drawn
+    window.document.fullscreenElement = app.stage.element;
+    window.document.dispatchEvent(new window.Event('fullscreenchange'));
+    assert.equal(app.stage.canvas.height, 768);
+    assert.equal(window.frameCallbacks.size, 1);
 });
 
 
@@ -352,12 +426,53 @@ test('App.render, video page', async () => {
         assert.equal(element.style.height, '724px');
     }
     assert.equal(controls.className, 'controls controls-video');
-    assert.deepEqual(buttonTexts(window), [...videoButtons, 'Enter VR']);
+    assert.equal(app.stage.element, document.querySelector('#page > .stage'));
+
+    // The timeline, with a mark at each chapter, and the control bar - its buttons labeled, with their keys
+    const {ui} = app.stage;
+    assert.deepEqual(Object.keys(ui), [
+        'timeline', 'played', 'thumb', 'tip', 'play', 'sound', 'volume', 'time', 'captions', 'quality', 'fullscreen'
+    ]);
+    assert.equal(ui.fullscreen, null);
+    assert.deepEqual(
+        ['role', 'tabindex', 'aria-label', 'aria-valuemin', 'aria-valuemax'].map((name) => ui.timeline.getAttribute(name)),
+        ['slider', '0', 'Film position', '0', '348']
+    );
+    assert.deepEqual(
+        [...controls.querySelectorAll('.mark')].map((mark) => mark.getAttribute('style')),
+        reel.scenes.slice(1).map((scene) => `left: ${100 * scene.start / reel.duration}%;`)
+    );
+    assert.deepEqual(controlLabels(window), [...videoLabels, 'Enter VR']);
+    assert.deepEqual(
+        [...controls.querySelectorAll('button')].map((button) => button.getAttribute('title')),
+        ['Play (Space)', 'Previous chapter (P)', 'Next chapter (N)', 'Mute (M)', 'Captions (C)', 'Watch in VR']
+    );
+    assert.equal(ui.play.querySelector('svg').getAttribute('viewBox'), '0 0 24 24');
+    assert.equal(ui.captions.textContent, 'CC');
+    assert.deepEqual([...ui.quality.options].map((option) => [option.value, option.textContent, option.selected]), [
+        ['auto', 'Detail: Auto', false], ['low', 'Detail: Low', true], ['medium', 'Detail: Medium', false],
+        ['high', 'Detail: High', false], ['ultra', 'Detail: Ultra', false]
+    ]);
+    assert.equal(ui.volume.value, '100');
 
     // The video plays from the start, and its first frame is requested
     assert.equal(app.player.time, 0);
     assert.equal(app.player.playing, true);
     assert.equal(window.frameCallbacks.size, 1);
+});
+
+
+test('App.render, video page muted', async () => {
+    const window = windowNew('#page=video&quality=low');
+    window.localStorage.setItem(settingsKey, JSON.stringify({'sound': false, 'volume': 0.25}));
+    fullscreenMock(window);
+    const app = await appMain(window);
+    const {ui} = app.stage;
+    assert.deepEqual([ui.sound.getAttribute('aria-label'), ui.sound.getAttribute('title')], ['Unmute', 'Unmute (M)']);
+    assert.equal(ui.volume.value, '25');
+    assert.deepEqual(
+        controlLabels(window), ['Play', 'Previous chapter', 'Next chapter', 'Unmute', 'Volume', 'Captions', 'Detail', 'Full screen']
+    );
 });
 
 
@@ -559,6 +674,14 @@ test('App.resize', async () => {
     assert.equal(app.stage.overlay.style.width, '320px');
     assert.equal(app.stage.overlay.style.height, '320px');
     assert.equal(window.frameCallbacks.size, 1);
+
+    // In full screen, the page fills the screen
+    window.innerWidth = 800;
+    window.innerHeight = 600;
+    window.document.fullscreenElement = app.stage.element;
+    window.dispatchEvent(new window.Event('resize'));
+    assert.equal(app.stage.overlay.style.height, '600px');
+    window.document.fullscreenElement = null;
 
     // Pages without a stage aren't drawn
     await navigate(window, '#page=bogus');
@@ -821,13 +944,32 @@ test('App.statusText', async () => {
 test('App.controls, video page', async () => {
     const window = windowNew('#page=video&quality=low', true);
     const app = await appMain(window);
+    fullscreenMock(window);
+    await navigate(window, '#page=video&quality=low&fullscreen');
     const calls = recordHandlers(app);
+
+    // The buttons
     for (const element of window.document.querySelectorAll('.controls button')) {
         element.click();
     }
+
+    // The volume and the detail menu
+    const {ui, element} = app.stage;
+    ui.volume.value = '35';
+    ui.volume.dispatchEvent(new window.Event('input'));
+    ui.quality.value = 'high';
+    ui.quality.dispatchEvent(new window.Event('change'));
+
+    // The timeline's pointer events, and the pointer moving over the stage
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerleave']) {
+        ui.timeline.dispatchEvent(new window.PointerEvent(type, {'pointerId': 9}));
+    }
+    element.dispatchEvent(new window.PointerEvent('pointermove'));
     assert.deepEqual(calls, [
-        ['onPlay'], ['onRestart'], ['onChapter', -1], ['onChapter', 1], ['onToggle', 'sound'], ['onToggle', 'captions'],
-        ['onQuality'], ['onEnterVR']
+        ['onPlay'], ['onChapter', -1], ['onChapter', 1], ['onToggle', 'sound'], ['onToggle', 'captions'], ['onEnterVR'], ['onFullscreen'],
+        ['onVolume', 0.35], ['onQuality', 'high'],
+        ['onScrubStart', 'pointerdown'], ['onScrubMove', 'pointermove'], ['onScrubEnd'], ['onScrubEnd'], ['onScrubLeave'],
+        ['onActivity']
     ]);
 });
 
@@ -903,6 +1045,252 @@ test('App.onChapter', async () => {
     app.onChapter(1);
     assert.equal(app.player.time, 54);
     assert.equal(app.player.playing, false);
+});
+
+
+test('App.onSeek', async () => {
+    const window = windowNew('#page=video&quality=low');
+    window.sessionStorage.setItem(videoKey, JSON.stringify({'time': 70, 'playing': false}));
+    const app = await appMain(window);
+    window.flushFrames(1000);
+
+    // The film moves - within the film
+    app.onSeek(100);
+    assert.equal(app.player.time, 100);
+    assert.equal(app.player.playing, false);
+    assert.equal(window.frameCallbacks.size, 1);
+    app.onSeek(-5);
+    assert.equal(app.player.time, 0);
+    app.onSeek(500);
+    assert.equal(app.player.time, reel.duration);
+});
+
+
+test('App.onVolume', async () => {
+    const window = windowNew('#page=video&quality=low');
+    window.sessionStorage.setItem(videoKey, JSON.stringify({'time': 5, 'playing': false}));
+    const app = await appMain(window);
+    window.flushFrames(1000);
+
+    // The volume - rounded to a percent, and saved in the settings
+    app.onVolume(0.456);
+    assert.equal(app.settings.volume, 0.46);
+    assert.equal(app.output.volume, 0.46);
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(settingsKey)), {...settingsDefault, 'volume': 0.46, 'quality': 'low'});
+    assert.equal(window.frameCallbacks.size, 1);
+
+    // The volume is 0 to 1
+    app.onVolume(1.1);
+    assert.equal(app.settings.volume, 1);
+    app.onVolume(-0.1);
+    assert.equal(app.settings.volume, 0);
+
+    // Turning the volume up turns the sound on - turning it down doesn't
+    app.onToggle('sound');
+    app.onVolume(0);
+    assert.equal(app.settings.sound, false);
+    app.onVolume(0.5);
+    assert.equal(app.settings.sound, true);
+    assert.equal(app.player.sound, true);
+});
+
+
+test('App.onFullscreen', async () => {
+    const window = windowNew('#page=video&quality=low');
+    window.sessionStorage.setItem(videoKey, JSON.stringify({'time': 5, 'playing': false}));
+    const app = await appMain(window);
+    window.flushFrames(1000);
+    const {document} = window;
+
+    // Without full screen, nothing happens
+    app.onFullscreen();
+    assert.equal(document.fullscreenElement, undefined);
+
+    // The stage fills the screen, and leaves it
+    fullscreenMock(window);
+    app.onFullscreen();
+    assert.equal(document.fullscreenElement, app.stage.element);
+    window.flushFrames(2000);
+    assert.equal(app.stage.ui.fullscreen, null);
+    app.onFullscreen();
+    assert.equal(document.fullscreenElement, null);
+
+    // The browser refuses
+    fullscreenMock(window, true);
+    app.onFullscreen();
+    await settled();
+    assert.equal(document.fullscreenElement, app.stage.element);
+});
+
+
+test('App.onScrubStart', async () => {
+    const window = windowNew('#page=video&quality=low');
+    window.sessionStorage.setItem(videoKey, JSON.stringify({'time': 10, 'playing': true}));
+    const app = await appMain(window);
+    window.flushFrames(1000);
+
+    // A pointer down on the timeline captures the pointer, and the film pauses and moves there
+    timelineEvent(app, 'pointerdown', 18 + 964 / 2);
+    assert.deepEqual(window.pointerCaptures, [9]);
+    assert.deepEqual(app.scrub, {'playing': true});
+    assert.equal(app.player.playing, false);
+    assert.equal(app.player.time, reel.duration / 2);
+    assert.equal(window.frameCallbacks.size, 1);
+
+    // While scrubbing, the timeline's thumb shows
+    window.flushFrames(1100);
+    assert.equal(app.stage.ui.timeline.classList.contains('scrubbing'), true);
+});
+
+
+test('App.onScrubMove', async () => {
+    const window = windowNew('#page=video&quality=low');
+    window.sessionStorage.setItem(videoKey, JSON.stringify({'time': 10, 'playing': false}));
+    const app = await appMain(window);
+    window.flushFrames(1000);
+    const {tip} = app.stage.ui;
+
+    // Hovering shows the tip - the time and the chapter there - and doesn't move the film
+    timelineEvent(app, 'pointermove', 18 + 241);
+    assert.equal(tip.textContent, '1:27 · Outbound');
+    assert.equal(tip.style.left, '241px');
+    assert.equal(tip.classList.contains('shown'), true);
+    assert.equal(app.player.time, 10);
+    assert.equal(window.frameCallbacks.size, 0);
+
+    // The tip stays on the timeline, and the time is within the film
+    Object.defineProperty(tip, 'offsetWidth', {'value': 100});
+    timelineEvent(app, 'pointermove', 0);
+    assert.deepEqual([tip.textContent, tip.style.left], ['0:00 · Title', '50px']);
+    timelineEvent(app, 'pointermove', 2000);
+    assert.deepEqual([tip.textContent, tip.style.left], ['5:48 · The End', '914px']);
+
+    // Scrubbing moves the film
+    timelineEvent(app, 'pointerdown', 18);
+    timelineEvent(app, 'pointermove', 18 + 964 / 4);
+    assert.equal(app.player.time, reel.duration / 4);
+    assert.equal(window.frameCallbacks.size, 1);
+});
+
+
+test('App.onScrubEnd', async () => {
+    const window = windowNew('#page=video&quality=low');
+    window.sessionStorage.setItem(videoKey, JSON.stringify({'time': 10, 'playing': true}));
+    const app = await appMain(window);
+    window.flushFrames(1000);
+
+    // The film plays on from where it was scrubbed to
+    timelineEvent(app, 'pointerdown', 18 + 964 / 2);
+    window.flushFrames(1100);
+    timelineEvent(app, 'pointerup', 18 + 964 / 2);
+    assert.equal(app.scrub, null);
+    assert.equal(app.player.playing, true);
+    assert.equal(app.player.time, reel.duration / 2);
+    assert.equal(window.frameCallbacks.size, 1);
+
+    // A film scrubbed to its end doesn't restart, and a paused film stays paused
+    timelineEvent(app, 'pointerdown', 2000);
+    timelineEvent(app, 'pointercancel', 2000);
+    assert.equal(app.player.playing, false);
+    assert.equal(app.player.time, reel.duration);
+    timelineEvent(app, 'pointerdown', 18);
+    timelineEvent(app, 'pointerup', 18);
+    assert.equal(app.player.playing, false);
+
+    // A pointer up without scrubbing is ignored
+    window.flushFrames(1200);
+    timelineEvent(app, 'pointerup', 18);
+    assert.equal(window.frameCallbacks.size, 0);
+});
+
+
+test('App.onScrubLeave', async () => {
+    const window = windowNew('#page=video&quality=low');
+    window.sessionStorage.setItem(videoKey, JSON.stringify({'time': 10, 'playing': false}));
+    const app = await appMain(window);
+    const {tip} = app.stage.ui;
+
+    // The tip stays while scrubbing, and hides when the pointer leaves the timeline
+    timelineEvent(app, 'pointerdown', 100);
+    timelineEvent(app, 'pointerleave', 2000);
+    assert.equal(tip.classList.contains('shown'), true);
+    timelineEvent(app, 'pointerup', 2000);
+    timelineEvent(app, 'pointerleave', 2000);
+    assert.equal(tip.classList.contains('shown'), false);
+});
+
+
+test('App.onActivity', async () => {
+    const window = windowNew('#page=video&quality=low');
+    const app = await appMain(window);
+    window.flushFrames(1000);
+
+    // The controls hide while the film plays and the user is idle
+    window.now = 3001;
+    window.flushFrames(3001);
+    assert.equal(controlStates(app).idle, true);
+
+    // The pointer moves - the controls show
+    app.stage.element.dispatchEvent(new window.PointerEvent('pointermove'));
+    assert.equal(app.lastActivity, 3001);
+    window.flushFrames(3017);
+    assert.equal(controlStates(app).idle, false);
+});
+
+
+test('App.updateControls', async () => {
+    const window = windowNew('#page=video&quality=low');
+    fullscreenMock(window);
+    const app = await appMain(window);
+    window.flushFrames(1000);
+    const {ui} = app.stage;
+
+    // The film plays - the timeline, the time, and the controls' states
+    assert.deepEqual(controlStates(app), {
+        'play': 'pause', 'sound': 'sound', 'volume': '100', 'time': '0:00 / 5:48', 'captions': 'false', 'quality': 'low', 'idle': false
+    });
+    assert.deepEqual([ui.play.getAttribute('aria-label'), ui.play.getAttribute('title')], ['Pause', 'Pause (Space)']);
+    assert.deepEqual([ui.played.style.width, ui.thumb.style.left], ['0%', '0%']);
+    assert.deepEqual([ui.timeline.getAttribute('aria-valuenow'), ui.timeline.getAttribute('aria-valuetext')], ['0', '0:00 of 5:48, Title']);
+    assert.equal(ui.fullscreen.getAttribute('data-icon'), 'fullscreen');
+
+    // Paused, muted, quieter, with captions, at a fixed detail, in full screen
+    app.onPlay();
+    app.onSeek(87);
+    app.onToggle('sound');
+    app.onVolume(0);
+    app.onToggle('captions');
+    app.onQuality('high');
+    app.onFullscreen();
+    window.flushFrames(1100);
+    assert.deepEqual(controlStates(app), {
+        'play': 'play', 'sound': 'muted', 'volume': '0', 'time': '1:27 / 5:48', 'captions': 'true', 'quality': 'high', 'idle': false
+    });
+    assert.deepEqual([ui.played.style.width, ui.thumb.style.left], ['25%', '25%']);
+    assert.equal(ui.timeline.getAttribute('aria-valuetext'), '1:27 of 5:48, Outbound');
+    assert.deepEqual(
+        [ui.fullscreen.getAttribute('data-icon'), ui.fullscreen.getAttribute('title')], ['exitFullscreen', 'Exit full screen (F)']
+    );
+
+    // The film's end - replay it
+    app.onSeek(reel.duration);
+    window.flushFrames(1200);
+    assert.equal(controlStates(app).play, 'replay');
+
+    // A playing film doesn't hide its controls while the pointer is down, or while it waits for its sound
+    app.onToggle('sound');
+    app.onPlay();
+    window.now = 5000;
+    app.pointer = {};
+    window.flushFrames(5000);
+    assert.equal(controlStates(app).idle, false);
+    app.pointer = null;
+    app.output.context.state = 'suspended';
+    window.flushFrames(5017);
+    assert.equal(controlStates(app).idle, false);
+
+    // A film waiting for its sound offers to play
+    assert.equal(controlStates(app).play, 'play');
 });
 
 
@@ -1005,6 +1393,12 @@ test('App.onQuality', async () => {
         ['medium', 1, 'medium'], ['high', 2, 'high'], ['ultra', 3, 'ultra'], ['auto', 3, 'auto'], ['low', 0, 'low']
     ]);
     assert.equal(window.frameCallbacks.size, 1);
+
+    // A detail setting
+    app.onQuality('high');
+    assert.deepEqual([app.quality, app.level], ['high', 2]);
+    app.onQuality('auto');
+    assert.deepEqual([app.quality, app.level], ['auto', 2]);
 });
 
 
@@ -1098,7 +1492,7 @@ test('App.onEnterVR, error', async () => {
 test('App.onEnterVR, button', async () => {
     const window = windowNew('#page=video&quality=low', true);
     const app = await appMain(window);
-    [...window.document.querySelectorAll('.controls button')].at(-1).click();
+    window.document.querySelector('.controls .vr').click();
     await settled();
     assert.equal(app.vr.session, window.navigator.xr.sessions[0]);
 });
@@ -1122,6 +1516,25 @@ test('App.onKeyDown', async () => {
     assert.equal(keyDown(window, ' ').defaultPrevented, true);
     assert.equal(app.player.playing, false);
 
+    // A key is activity - it shows the video's controls
+    window.now = 1234;
+    keyDown(window, 'x');
+    assert.equal(app.lastActivity, 1234);
+
+    // A focused form control keeps its keys, and a focused button its space bar
+    const keyTo = (element, key) => {
+        const event = new window.KeyboardEvent('keydown', {key, 'bubbles': true, 'cancelable': true});
+        element.dispatchEvent(event);
+        return event.defaultPrevented;
+    };
+    const {ui} = app.stage;
+    assert.equal(keyTo(ui.volume, 'ArrowUp'), false);
+    assert.equal(keyTo(ui.quality, 'ArrowDown'), false);
+    assert.equal(keyTo(ui.captions, ' '), false);
+    assert.deepEqual([app.settings.volume, app.player.time, app.settings.captions, app.player.playing], [1, 0, false, false]);
+    assert.equal(keyTo(ui.captions, 'm'), true);
+    assert.equal(app.settings.sound, false);
+
     // Pages without a stage have no keys
     await navigate(window, '#page=bogus');
     assert.equal(keyDown(window, 'r').defaultPrevented, false);
@@ -1132,14 +1545,22 @@ test('App.onKeyDown', async () => {
 test('videoKeys', async () => {
     const window = windowNew('#page=video&quality=low');
     const app = await appMain(window);
+    app.player.time = 100;
+    app.settings.volume = 0.5;
     const calls = recordHandlers(app);
-    const keys = [' ', 'ArrowLeft', 'ArrowRight', 'R', 'm', 'c', 'q'];
+    const digits = [...'0123456789'];
+    const keys = [
+        ' ', 'k', 'ArrowLeft', 'ArrowRight', 'J', 'l', 'Home', 'End', ...digits, 'p', 'N', 'ArrowUp', 'ArrowDown', 'R', 'm', 'c', 'q', 'f'
+    ];
     assert.deepEqual(keys.map((key) => key.toLowerCase()).sort(), Object.keys(videoKeys).sort());
     for (const key of keys) {
         assert.equal(keyDown(window, key).defaultPrevented, true);
     }
-    assert.deepEqual(calls, [
-        ['onPlay'], ['onChapter', -1], ['onChapter', 1], ['onRestart'], ['onToggle', 'sound'], ['onToggle', 'captions'], ['onQuality']
+    assert.deepEqual(calls.filter(([name]) => name !== 'onActivity'), [
+        ['onPlay'], ['onPlay'], ['onSeek', 95], ['onSeek', 105], ['onSeek', 90], ['onSeek', 110], ['onSeek', 0], ['onSeek', reel.duration],
+        ...digits.map((digit) => ['onSeek', reel.duration * Number(digit) / 10]),
+        ['onChapter', -1], ['onChapter', 1], ['onVolume', 0.6], ['onVolume', 0.4], ['onRestart'], ['onToggle', 'sound'],
+        ['onToggle', 'captions'], ['onQuality'], ['onFullscreen']
     ]);
 });
 
@@ -1153,7 +1574,7 @@ test('viewerKeys', async () => {
     for (const key of keys) {
         assert.equal(keyDown(window, key).defaultPrevented, true);
     }
-    assert.deepEqual(calls, [
+    assert.deepEqual(calls.filter(([name]) => name !== 'onActivity'), [
         ['onRotate', -15, 0], ['onRotate', 15, 0], ['onRotate', 0, 10], ['onRotate', 0, -10], ['onZoom', 1.25], ['onZoom', 1.25],
         ['onZoom', 0.8], ['onZoom', 0.8], ['onToggle', 'autoRotate'], ['onToggle', 'drive'], ['onToggle', 'labels'], ['onReset'],
         ['onQuality']
@@ -1241,20 +1662,6 @@ test('App.onPointerUp', async () => {
     // A pointer up without a pointer down is ignored
     pointerEvent(app, 'pointerup', 512, 300);
     assert.equal(app.player.playing, true);
-});
-
-
-test('App.onPointerUp, timeline', async () => {
-    const window = windowNew('#page=video&quality=low');
-    window.sessionStorage.setItem(videoKey, JSON.stringify({'time': 0, 'playing': false}));
-    const app = await appMain(window);
-    window.flushFrames(1000);
-
-    // A click on the timeline moves the film
-    overlayClick(app, 512, 700);
-    assert.equal(app.player.time, 174);
-    assert.equal(app.player.playing, false);
-    assert.equal(window.frameCallbacks.size, 1);
 });
 
 

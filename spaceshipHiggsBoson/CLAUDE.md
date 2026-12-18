@@ -79,9 +79,18 @@ sustained layer holds, or repeats, for its cue's duration, and resumes mid-way w
 new sound from these before adding code: a thud is a low sine drop with filtered noise, a clatter is repeated
 bandpassed noise with jitter, and an engine is sustained filtered noise with a wobble.
 
-The video's Mute and CC controls are independent settings: one for the sound, one for the dialogue's closed captions.
-A browser may not let audio start until the user interacts with the page. So a video that would play with sound waits
-(the player's `waiting`, which shows "Click to play") until the audio context is running.
+The video's Mute, volume, and CC controls are independent settings: the sound, its volume, and the dialogue's closed
+captions. A browser may not let audio start until the user interacts with the page. So a video that would play with
+sound waits (the player's `waiting`, which shows "Click to play") until the audio context is running. The film's sound
+is media - the audio output sets the audio session's type to "playback" - so a phone's silent switch doesn't mute it.
+
+## Player controls
+
+The video's controls are HTML over the canvas: the timeline (a slider - drag it to scrub, and hover it for the time and
+the chapter), and the control bar's icon buttons (their tooltips name their keys), volume, time, and detail menu. They
+show the player's state each frame (`App.updateControls`), and they fade while the film plays and the user is idle. The
+keys follow video players': space or K plays, the arrows and J/L seek, the digits jump, P/N change chapters, the up and
+down arrows set the volume, and F is full screen.
 
 ## VR
 

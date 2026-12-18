@@ -1386,17 +1386,15 @@ export const filmLetterboxTop = 44;
 
 
 /**
- * Draw the film's heads-up display on a 2D canvas - the scene and status in the top bar, the telemetry, and the
- * timeline with scene marks along the top of the bottom bar
+ * Draw the film's heads-up display on a 2D canvas - the scene and status in the top bar, and the telemetry between
+ * them
  *
  * @param {CanvasRenderingContext2D} ctx - The canvas's 2D context
  * @param {module:lib/cinema~Frame} frame - The frame
  * @param {number} width - The frame's width
- * @param {number} height - The frame's height
- * @param {number} letterboxBottom - The bottom letterbox bar's height
  * @param {string} status - The player's status text
  */
-export function filmHud(ctx, frame, width, height, letterboxBottom, status) {
+export function filmHud(ctx, frame, width, status) {
     const sceneCount = reel.scenes.length;
     const text = (value, textX, textY, size, fill, align, bold) => {
         drawText(ctx, value, textX, textY, {'font': fontFamily, size, fill, bold, align});
@@ -1407,37 +1405,6 @@ export function filmHud(ctx, frame, width, height, letterboxBottom, status) {
     if (width >= 760 && telemetry !== '') {
         text(telemetry, width / 2, 28, 13, textColor, 'center', true);
     }
-
-    // The timeline
-    const trackY = height - letterboxBottom + 8;
-    const trackWidth = width - 36;
-    ctx.fillStyle = 'rgba(127,216,255,0.2)';
-    ctx.fillRect(18, trackY, trackWidth, 3);
-    ctx.fillStyle = accentColor;
-    ctx.fillRect(18, trackY, Math.round(trackWidth * frame.time / reel.duration), 3);
-    ctx.fillStyle = textDim;
-    for (const sceneLayout of reel.scenes.slice(1)) {
-        ctx.fillRect(Math.round(18 + trackWidth * sceneLayout.start / reel.duration), trackY - 3, 2, 9);
-    }
-}
-
-
-/**
- * The film time at a point on the timeline - null if the point isn't on it
- *
- * @param {number} pointX - The point's x
- * @param {number} pointY - The point's y
- * @param {number} width - The frame's width
- * @param {number} height - The frame's height
- * @param {number} letterboxBottom - The bottom letterbox bar's height
- * @returns {?number}
- */
-export function filmTimelineTime(pointX, pointY, width, height, letterboxBottom) {
-    const trackY = height - letterboxBottom + 8;
-    if (pointY < trackY - 8 || pointY > trackY + 12 || pointX < 12 || pointX > width - 12) {
-        return null;
-    }
-    return Math.max(0, Math.min(1, (pointX - 18) / (width - 36))) * reel.duration;
 }
 
 

@@ -91,6 +91,38 @@ test('Output.start', () => {
 });
 
 
+test('Output.start, audio session', () => {
+    // A phone's silent switch doesn't mute the film - its sound is media
+    const audioSession = {'type': 'auto'};
+    const output = new Output({'AudioContext': MockAudioContext, 'navigator': {audioSession}});
+    output.start();
+    assert.equal(audioSession.type, 'playback');
+
+    // A browser without an audio session
+    const plainOutput = new Output({'AudioContext': MockAudioContext, 'navigator': {}});
+    plainOutput.start();
+    assert.equal(plainOutput.running, true);
+});
+
+
+test('Output.setVolume', () => {
+    // Before the output starts, the volume is its main gain's
+    const output = new Output({'AudioContext': MockAudioContext});
+    assert.equal(output.volume, 1);
+    output.setVolume(0.5);
+    output.start();
+    assert.equal(output.main, output.context.nodes[0]);
+    assert.equal(output.main.gain.value, 0.5);
+    assert.deepEqual(output.main.gain.events, []);
+
+    // Then it changes quickly
+    output.context.currentTime = 3;
+    output.setVolume(0.25);
+    assert.equal(output.volume, 0.25);
+    assert.deepEqual(output.main.gain.events, [['target', 0.25, 3, 0.02]]);
+});
+
+
 test('Output.start, ducked', () => {
     const output = new Output({'AudioContext': MockAudioContext});
     output.duck(true);

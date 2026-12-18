@@ -8,7 +8,7 @@ import {
 } from '../lib/math3d.js';
 import {
     filmBilling, filmChapterTime, filmCredits, filmHud, filmLetterboxTop, filmModel, filmScene, filmSetNames, filmShipDrive,
-    filmTelemetry, filmTime, filmTimelineTime, filmVariables, filmVoices, filmVoyageState, reel, shipPortraitScene, voiceActorName
+    filmTelemetry, filmTime, filmVariables, filmVoices, filmVoyageState, reel, shipPortraitScene, voiceActorName
 } from '../lib/film.js';
 import {landField, smoothstep, surface} from '../lib/surfaces.js';
 import {meshes, stars} from '../lib/models.js';
@@ -741,20 +741,16 @@ test('filmLetterboxTop', () => {
 });
 
 
-// Draw the film's heads-up display - the text it draws, and its rectangles, each [fillStyle, x, y, width, height]
+// Draw the film's heads-up display - the text it draws
 function drawHud(time, width, status) {
     const ctx = mockContext2D();
-    const rects = [];
-    ctx.fillRect = (...args) => {
-        rects.push([ctx.fillStyle, ...args]);
-    };
-    filmHud(ctx, frameAt(time), width, 600, 60, status);
-    return {ctx, rects};
+    filmHud(ctx, frameAt(time), width, status);
+    return ctx;
 }
 
 
 test('filmHud', () => {
-    const {ctx, rects} = drawHud(100, 1000, 'Playing');
+    const ctx = drawHud(100, 1000, 'Playing');
 
     // The scene and status in the top bar, and the telemetry between them
     assert.deepEqual(ctx.fills, [
@@ -763,50 +759,20 @@ test('filmHud', () => {
         [filmTelemetry(frameAt(100)), textColor, `bold 13px ${fontFamily}`, 'center']
     ]);
     assert.deepEqual(ctx.calls.filter((call) => call[0] === 'fillText').map((call) => call.slice(2)), [[18, 28], [982, 28], [500, 28]]);
-
-    // The timeline's track, its progress, and the scene marks
-    const trackWidth = 1000 - 36;
-    const trackY = 600 - 60 + 8;
-    assert.deepEqual(rects, [
-        ['rgba(127,216,255,0.2)', 18, trackY, trackWidth, 3],
-        [accentColor, 18, trackY, Math.round(trackWidth * 100 / 348), 3],
-        ...[16, 54, 76, 120, 160, 192, 236, 292, 316].map((start) => [textDim, Math.round(18 + trackWidth * start / 348), trackY - 3, 2, 9])
-    ]);
 });
 
 
 test('filmHud, narrow', () => {
     // There's no room for the telemetry
-    const {ctx, rects} = drawHud(100, 700, 'Paused');
+    const ctx = drawHud(100, 700, 'Paused');
     assert.deepEqual(ctx.fills.map((fill) => fill[0]), ['4 / 10 · Outbound', 'Paused']);
-    assert.deepEqual(rects[1], [accentColor, 18, 548, Math.round(664 * 100 / 348), 3]);
 });
 
 
 test('filmHud, no telemetry', () => {
     // The title has no telemetry
-    const {ctx, rects} = drawHud(0, 1000, 'Playing');
+    const ctx = drawHud(0, 1000, 'Playing');
     assert.deepEqual(ctx.fills.map((fill) => fill[0]), ['1 / 10 · Title', 'Playing']);
-    assert.deepEqual(rects[1], [accentColor, 18, 548, 0, 3]);
-    assert.equal(rects.length, 2 + 9);
-});
-
-
-test('filmTimelineTime', () => {
-    // The track is 8 pixels below the bottom bar's top - 548 - from x 18 to 982
-    assertNear(filmTimelineTime(500, 548, 1000, 600, 60), 174);
-    assertNear(filmTimelineTime(18 + 964 / 4, 540, 1000, 600, 60), 348 / 4);
-    assertNear(filmTimelineTime(18 + 964 / 4, 560, 1000, 600, 60), 348 / 4);
-
-    // The ends clamp to the film's start and end
-    assert.equal(filmTimelineTime(12, 548, 1000, 600, 60), 0);
-    assert.equal(filmTimelineTime(988, 548, 1000, 600, 60), 348);
-
-    // Points off the track
-    assert.equal(filmTimelineTime(500, 539, 1000, 600, 60), null);
-    assert.equal(filmTimelineTime(500, 561, 1000, 600, 60), null);
-    assert.equal(filmTimelineTime(11, 548, 1000, 600, 60), null);
-    assert.equal(filmTimelineTime(989, 548, 1000, 600, 60), null);
 });
 
 

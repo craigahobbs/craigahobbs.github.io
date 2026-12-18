@@ -89,6 +89,156 @@
             .controls button:hover {
                 border-color: #7fd8ff;
             }
+            .controls :focus-visible {
+                outline: 2px solid #7fd8ff;
+                outline-offset: 1px;
+            }
+            .stage:fullscreen {
+                background: #000;
+            }
+            .stage.idle .overlay {
+                cursor: none;
+            }
+            .controls-video {
+                left: 0;
+                right: 0;
+                bottom: 0;
+                display: block;
+                padding: 0 14px 8px;
+                transition: opacity 0.3s;
+            }
+            .stage.idle .controls-video {
+                opacity: 0;
+                pointer-events: none;
+            }
+            .controls-video .timeline {
+                position: relative;
+                height: 20px;
+                margin: 0 4px;
+                cursor: pointer;
+                touch-action: none;
+            }
+            .controls-video .track {
+                position: absolute;
+                left: 0;
+                right: 0;
+                top: 8px;
+                height: 4px;
+                border-radius: 2px;
+                background: rgba(127, 216, 255, 0.22);
+                transition: top 0.1s, height 0.1s;
+            }
+            .controls-video .timeline:hover .track, .controls-video .timeline.scrubbing .track {
+                top: 7px;
+                height: 6px;
+            }
+            .controls-video .played {
+                position: absolute;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                border-radius: 2px;
+                background: #7fd8ff;
+            }
+            .controls-video .mark {
+                position: absolute;
+                top: 0;
+                bottom: 0;
+                width: 3px;
+                margin-left: -1px;
+                background: #05070f;
+            }
+            .controls-video .thumb {
+                position: absolute;
+                top: 4px;
+                width: 12px;
+                height: 12px;
+                margin-left: -6px;
+                border-radius: 50%;
+                background: #ffffff;
+                transform: scale(0);
+                transition: transform 0.1s;
+            }
+            .controls-video .timeline:hover .thumb, .controls-video .timeline:focus-visible .thumb,
+            .controls-video .timeline.scrubbing .thumb {
+                transform: scale(1);
+            }
+            .controls-video .tip {
+                position: absolute;
+                bottom: 24px;
+                display: none;
+                transform: translateX(-50%);
+                padding: 3px 8px;
+                border-radius: 5px;
+                background: rgba(8, 14, 34, 0.92);
+                border: 1px solid rgba(127, 216, 255, 0.4);
+                font-size: 12px;
+                white-space: nowrap;
+                pointer-events: none;
+            }
+            .controls-video .tip.shown {
+                display: block;
+            }
+            .controls-video .bar {
+                display: flex;
+                align-items: center;
+                gap: 2px;
+            }
+            .controls-video .bar button {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 38px;
+                height: 36px;
+                padding: 0 6px;
+                background: transparent;
+                border: none;
+                border-radius: 6px;
+            }
+            .controls-video .bar button:hover {
+                background: rgba(127, 216, 255, 0.15);
+            }
+            .controls-video .bar button.text {
+                font-weight: 700;
+                letter-spacing: 0.04em;
+            }
+            .controls-video .captions[aria-pressed="true"] {
+                color: #05070f;
+                background: #7fd8ff;
+            }
+            .controls-video .captions[aria-pressed="true"]:hover {
+                background: #a8e6ff;
+            }
+            .controls-video .volume {
+                width: 84px;
+                margin: 0 6px 0 2px;
+                accent-color: #7fd8ff;
+                cursor: pointer;
+            }
+            .controls-video .time {
+                margin: 0 8px;
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+            }
+            .controls-video .spacer {
+                flex: 1;
+            }
+            .controls-video .quality {
+                height: 30px;
+                margin: 0 4px;
+                padding: 0 6px;
+                border-radius: 6px;
+                background: rgba(8, 14, 34, 0.78);
+                border: 1px solid rgba(127, 216, 255, 0.4);
+                color: rgba(225, 235, 255, 0.95);
+                font: inherit;
+                cursor: pointer;
+            }
+            @media (max-width: 600px) {
+                .controls-video .volume, .controls-video .quality {
+                    display: none;
+                }
+            }
             .document {
                 max-width: 1000px;
                 padding: 0 18px 48px;

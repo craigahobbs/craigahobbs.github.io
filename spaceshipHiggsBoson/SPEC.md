@@ -11,7 +11,10 @@ The application's pages:
 
 - **Video** - a film of the ship's round trip to Alpha Centauri, rendered live in 3D on a canvas. Its dialogue is said
   aloud (PicoVox) - Mission Control's and the tug's voices over the radio - with optional closed captions, and it has
-  a score (picosong), sound effects, and end credits, like a real movie. The film's sound effects - the drive, the
+  a score (picosong), sound effects, and end credits, like a real movie. Its controls are a video player's: a timeline
+  to scrub, with chapter marks and a tip of the time and chapter; play, chapter, mute, volume, captions, detail, VR,
+  and full screen controls that show their state; the time; and the usual keys. They fade while the film plays. Its
+  sound plays on a phone in silent mode, as a video's does. The film's sound effects - the drive, the
   bubble's hum, the thrusters, the docking - are synthesized from a general sound-effect model that a film can use
   for any context (explosions, clatter, machines, weather). The ship is detailed, and tugs assemble it in orbit. Its
   turnovers are suspenseful - the drive cuts off, the ship flips on its thrusters, and its bubble falters. Its

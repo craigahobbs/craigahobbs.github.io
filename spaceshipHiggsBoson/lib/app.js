@@ -19,10 +19,8 @@ import {Stills, aboutPage, castPage, storyboardPage} from './pages.js';
 import {VRSession, vrSupported} from './xr.js';
 import {accelG, driveSpecs, formatScientific, restMassTonnes, shipName} from './physics.js';
 import {accentColor, fontFamily, overlayStyle, panelFill, panelStroke, textColor, textDim} from './style.js';
-import {cinemaCuts, cinemaFrame, cinemaOverlay, drawText} from './cinema.js';
-import {
-    filmChapterTime, filmHud, filmLetterboxTop, filmScene, filmTimelineTime, filmVariables, reel
-} from './film.js';
+import {cinemaCuts, cinemaFrame, cinemaOverlay, cinemaSceneIndex, drawText} from './cinema.js';
+import {filmChapterTime, filmHud, filmLetterboxTop, filmScene, filmTime, filmVariables, reel} from './film.js';
 import {qualityLevels, viewerPitch, viewerScene, viewerYaw} from './models.js';
 import {FilmPlayer} from './player.js';
 import {LookAround} from './comfort.js';
@@ -61,7 +59,9 @@ const settingsKey = 'spaceshipHiggsBoson';
  *
  * @type {Object}
  */
-export const settingsDefault = {'quality': 'auto', 'autoRotate': true, 'drive': true, 'labels': true, 'sound': true, 'captions': false};
+export const settingsDefault = {
+    'quality': 'auto', 'autoRotate': true, 'drive': true, 'labels': true, 'sound': true, 'volume': 1, 'captions': false
+};
 
 
 /**
@@ -95,6 +95,27 @@ const waitingPrompt = 'Click to play';
 
 // A pointer that moves farther than this (pixels) is a drag, not a click
 const dragPixels = 4;
+
+
+// The video's controls hide while it plays, when the pointer and the keys have been idle this long (milliseconds)
+const idleMs = 3000;
+
+
+// The video's control bar's icons - each its label, and its SVG path in a 24 x 24 box
+const icons = {
+    'play': ['Play', 'M8 5v14l11-7z'],
+    'pause': ['Pause', 'M6 5h4v14H6zM14 5h4v14h-4z'],
+    'replay': ['Replay', 'M12 5V2L7.5 6 12 10V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z'],
+    'previous': ['Previous chapter', 'M6 6h2v12H6zM8.5 12 18 18V6z'],
+    'next': ['Next chapter', 'M16 6h2v12h-2zM6 6v12l9.5-6z'],
+    'sound': ['Mute', 'M3 9v6h4l5 5V4L7 9zM14 8a4 4 0 0 1 0 8zM14 4v2a6 6 0 0 1 0 12v2a8 8 0 0 0 0-16z'],
+    'muted': [
+        'Unmute',
+        'M3 9v6h4l5 5V4L7 9zM14.6 9.8l1.4-1.4 2.2 2.2 2.2-2.2 1.4 1.4-2.2 2.2 2.2 2.2-1.4 1.4-2.2-2.2-2.2 2.2-1.4-1.4 2.2-2.2z'
+    ],
+    'fullscreen': ['Full screen', 'M5 5h5v2H7v3H5zM14 5h5v5h-2V7h-3zM5 14h2v3h3v2H5zM17 14h2v5h-5v-2h3z'],
+    'exitFullscreen': ['Exit full screen', 'M8 5h2v5H5V8h3zM14 5h2v3h3v2h-5zM5 14h5v5H8v-3H5zM14 14h5v2h-3v3h-2z']
+};
 
 
 /**
@@ -219,6 +240,8 @@ export class App {
         this.lastFrame = null;
         this.lastSave = 0;
         this.pointer = null;
+        this.scrub = null;
+        this.lastActivity = 0;
         this.vr = null;
         this.isVRSupported = false;
         this.look = new LookAround();
@@ -226,6 +249,7 @@ export class App {
 
         // The film's sound - the audio output, the voices, and the music
         const output = new Output(window);
+        output.setVolume(this.settings.volume);
         this.output = output;
         this.voices = new Voices({
             window,
@@ -253,13 +277,16 @@ export class App {
         window.addEventListener('resize', () => this.resize());
         window.addEventListener('keydown', (event) => this.onKeyDown(event));
         window.addEventListener('pagehide', () => this.save());
+        window.document.addEventListener('fullscreenchange', () => this.resize());
         this.isVRSupported = await vrSupported(window.navigator);
         this.render();
     }
 
-    // The page's size - the window less the header
+    // The page's size - the window less the header, or the whole screen in full screen
     size() {
-        return {'width': Math.max(320, this.window.innerWidth), 'height': Math.max(320, this.window.innerHeight - headerHeight)};
+        const {innerWidth, innerHeight, document} = this.window;
+        const header = (document.fullscreenElement ?? null) === null ? headerHeight : 0;
+        return {'width': Math.max(320, innerWidth), 'height': Math.max(320, innerHeight - header)};
     }
 
     /**
@@ -316,16 +343,24 @@ export class App {
         overlay.setAttribute('role', 'img');
         overlay.addEventListener('pointerdown', (event) => this.onPointerDown(event));
         overlay.addEventListener('pointermove', (event) => this.onPointerMove(event));
-        overlay.addEventListener('pointerup', (event) => this.onPointerUp(event));
+        overlay.addEventListener('pointerup', () => this.onPointerUp());
         overlay.addEventListener('pointercancel', () => this.onPointerCancel());
         const controls = document.createElement('div');
         controls.className = `controls${isVideo ? ' controls-video' : ''}`;
-        renderElements(controls, this.controls().map(([text, onClick]) => (
+        renderElements(controls, isVideo ? this.videoControls() : this.controls().map(([text, onClick]) => (
             {'html': 'button', 'attr': {'type': 'button'}, 'callback': {'click': onClick}, 'elem': {text}}
         )));
-        renderElements(pageElement, {'html': 'div', 'attr': {'class': 'stage'}, 'elem': [canvas, overlay, controls]});
+        renderElements(pageElement, {
+            'html': 'div', 'attr': {'class': 'stage'}, 'callback': {'pointermove': () => this.onActivity()},
+            'elem': [canvas, overlay, controls]
+        });
         this.renderer = new Renderer(canvas.getContext('webgl', {'antialias': true}));
-        this.stage = {canvas, overlay, controls};
+        const ui = isVideo ? Object.fromEntries(
+            ['timeline', 'played', 'thumb', 'tip', 'play', 'sound', 'volume', 'time', 'captions', 'quality', 'fullscreen']
+                .map((name) => [name, controls.querySelector(`.${name}`)])
+        ) : null;
+        this.stage = {'element': pageElement.firstChild, canvas, overlay, controls, ui};
+        this.lastActivity = this.window.performance.now();
 
         // Restore the page's playback state
         const playback = storageLoad(this.window.sessionStorage, `${settingsKey}-${this.page}`, playbackDefault[this.page]);
@@ -440,14 +475,50 @@ export class App {
             'eye': camera.eye, 'pixelScale': ratio, 'background': true, 'labels': false
         });
         const ctx = this.overlayContext();
-        const letterboxBottom = this.stage.controls.offsetHeight + 34;
+        const letterboxBottom = this.stage.controls.offsetHeight + 6;
         drawLabels(ctx, scene, camera, width, height);
         const overlayFrame = this.settings.captions ? frame : {...frame, 'dialogue': null};
         cinemaOverlay(ctx, overlayFrame, width, height, {...overlayStyle, 'letterboxTop': filmLetterboxTop, letterboxBottom});
-        filmHud(ctx, frame, width, height, letterboxBottom, this.statusText());
+        filmHud(ctx, frame, width, this.statusText());
         if (this.player.waiting) {
             drawPrompt(ctx, waitingPrompt, width, height);
         }
+        this.updateControls(frame);
+    }
+
+    // Update the video's controls to the film - the timeline, the time, and the controls' states - and hide them while
+    // the film plays and the user is idle
+    updateControls(frame) {
+        const {element, ui} = this.stage;
+        const {time, playing} = this.player;
+        const percent = `${100 * time / reel.duration}%`;
+        ui.played.style.width = percent;
+        ui.thumb.style.left = percent;
+        const timeText = `${filmTime(time)} / ${filmTime(reel.duration)}`;
+        if (ui.time.textContent !== timeText) {
+            ui.time.textContent = timeText;
+            ui.timeline.setAttribute('aria-valuenow', String(Math.floor(time)));
+            ui.timeline.setAttribute('aria-valuetext', `${filmTime(time)} of ${filmTime(reel.duration)}, ${frame.sceneTitle}`);
+        }
+        let playIcon = playing && !this.player.waiting ? 'pause' : 'play';
+        if (!playing && time >= reel.duration) {
+            playIcon = 'replay';
+        }
+        iconButtonSet(ui.play, playIcon, 'Space');
+        iconButtonSet(ui.sound, this.settings.sound ? 'sound' : 'muted', 'M');
+        const volume = String(Math.round(100 * this.settings.volume));
+        if (ui.volume.value !== volume) {
+            ui.volume.value = volume;
+        }
+        ui.captions.setAttribute('aria-pressed', String(this.settings.captions));
+        ui.quality.value = this.quality;
+        if (ui.fullscreen !== null) {
+            iconButtonSet(ui.fullscreen, (this.window.document.fullscreenElement ?? null) === null ? 'fullscreen' : 'exitFullscreen', 'F');
+        }
+        ui.timeline.classList.toggle('scrubbing', this.scrub !== null);
+        const isIdle = playing && !this.player.waiting && this.pointer === null && this.scrub === null &&
+            this.window.performance.now() - this.lastActivity > idleMs;
+        element.classList.toggle('idle', isIdle);
     }
 
     // Draw the viewer's frame - the ship, its specifications, and the status
@@ -489,20 +560,72 @@ export class App {
         return `${levelText}${playText}${isVideo && !this.settings.sound ? ' · Muted' : ''}`;
     }
 
-    // The page's control buttons - [text, onClick] arrays
+    // The video's controls' element model - the timeline, with its chapter marks, and the control bar
+    videoControls() {
+        const {fullscreenEnabled} = this.window.document;
+        const textButton = (name, text, label, title, onClick) => ({
+            'html': 'button', 'attr': {'type': 'button', 'class': `${name} text`, 'aria-label': label, title},
+            'callback': {'click': onClick}, 'elem': {text}
+        });
+        return [
+            {
+                'html': 'div',
+                'attr': {
+                    'class': 'timeline', 'role': 'slider', 'tabindex': '0', 'aria-label': 'Film position',
+                    'aria-valuemin': '0', 'aria-valuemax': String(Math.round(reel.duration))
+                },
+                'callback': {
+                    'pointerdown': (event) => this.onScrubStart(event),
+                    'pointermove': (event) => this.onScrubMove(event),
+                    'pointerup': () => this.onScrubEnd(),
+                    'pointercancel': () => this.onScrubEnd(),
+                    'pointerleave': () => this.onScrubLeave()
+                },
+                'elem': [
+                    {'html': 'div', 'attr': {'class': 'track'}, 'elem': [
+                        {'html': 'div', 'attr': {'class': 'played'}},
+                        reel.scenes.slice(1).map((scene) => (
+                            {'html': 'div', 'attr': {'class': 'mark', 'style': `left: ${100 * scene.start / reel.duration}%;`}}
+                        ))
+                    ]},
+                    {'html': 'div', 'attr': {'class': 'thumb'}},
+                    {'html': 'div', 'attr': {'class': 'tip'}}
+                ]
+            },
+            {'html': 'div', 'attr': {'class': 'bar'}, 'elem': [
+                iconButton('play', 'play', 'Space', () => this.onPlay()),
+                iconButton('previous', 'previous', 'P', () => this.onChapter(-1)),
+                iconButton('next', 'next', 'N', () => this.onChapter(1)),
+                iconButton('sound', this.settings.sound ? 'sound' : 'muted', 'M', () => this.onToggle('sound')),
+                {
+                    'html': 'input',
+                    'attr': {
+                        'class': 'volume', 'type': 'range', 'min': '0', 'max': '100', 'step': '5',
+                        'value': String(Math.round(100 * this.settings.volume)), 'aria-label': 'Volume', 'title': 'Volume (↑ ↓)'
+                    },
+                    'callback': {'input': (event) => this.onVolume(Number(event.target.value) / 100)}
+                },
+                {'html': 'span', 'attr': {'class': 'time'}},
+                {'html': 'span', 'attr': {'class': 'spacer'}},
+                textButton('captions', 'CC', 'Captions', 'Captions (C)', () => this.onToggle('captions')),
+                {
+                    'html': 'select',
+                    'attr': {'class': 'quality', 'aria-label': 'Detail', 'title': 'Detail (Q)'},
+                    'callback': {'change': (event) => this.onQuality(event.target.value)},
+                    'elem': qualitySettings.map((quality, index) => ({
+                        'html': 'option',
+                        'attr': {'value': quality, 'selected': quality === this.quality ? '' : null},
+                        'elem': {'text': `Detail: ${index === 0 ? 'Auto' : qualityLevels[index - 1].name}`}
+                    }))
+                },
+                this.isVRSupported ? textButton('vr', 'VR', 'Enter VR', 'Watch in VR', () => this.onEnterVR()) : null,
+                fullscreenEnabled === true ? iconButton('fullscreen', 'fullscreen', 'F', () => this.onFullscreen()) : null
+            ]}
+        ];
+    }
+
+    // The viewer page's control buttons - [text, onClick] arrays
     controls() {
-        if (this.page === 'video') {
-            return [
-                ['Play / Pause', () => this.onPlay()],
-                ['Restart', () => this.onRestart()],
-                ['Previous chapter', () => this.onChapter(-1)],
-                ['Next chapter', () => this.onChapter(1)],
-                ['Mute', () => this.onToggle('sound')],
-                ['CC', () => this.onToggle('captions')],
-                ['Detail', () => this.onQuality()],
-                ...(this.isVRSupported ? [['Enter VR', () => this.onEnterVR()]] : [])
-            ];
-        }
         return [
             ['Rotate left', () => this.onRotate(-15, 0)],
             ['Rotate right', () => this.onRotate(15, 0)],
@@ -555,6 +678,111 @@ export class App {
     onChapter(direction) {
         this.player.seek(filmChapterTime(this.player.time, direction));
         this.requestFrame();
+    }
+
+    /**
+     * Video seek handler - move the film to a time
+     *
+     * @param {number} time - The film time, in seconds
+     */
+    onSeek(time) {
+        this.player.seek(time);
+        this.requestFrame();
+    }
+
+    /**
+     * Video volume handler - setting the volume above zero turns the sound on
+     *
+     * @param {number} volume - The volume (0 to 1)
+     */
+    onVolume(volume) {
+        this.settings.volume = Math.round(100 * Math.max(0, Math.min(1, volume))) / 100;
+        this.output.setVolume(this.settings.volume);
+        if (this.settings.volume > 0 && !this.settings.sound) {
+            this.settings.sound = true;
+            this.player.setSound(true);
+        }
+        this.saveSettings();
+        this.requestFrame();
+    }
+
+    /**
+     * Video full screen handler - the stage fills the screen, or leaves it
+     */
+    onFullscreen() {
+        const {document} = this.window;
+        if (document.fullscreenEnabled === true) {
+            const request = (document.fullscreenElement ?? null) === null ?
+                this.stage.element.requestFullscreen() :
+                document.exitFullscreen();
+            request.catch(() => null);
+        }
+    }
+
+    // The film time at a pointer event's x on the video's timeline
+    timelineTime(event) {
+        const rect = this.stage.ui.timeline.getBoundingClientRect();
+        return Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * reel.duration;
+    }
+
+    /**
+     * Video timeline pointer down handler - start scrubbing the film (it pauses while scrubbing)
+     *
+     * @param {PointerEvent} event - The event
+     */
+    onScrubStart(event) {
+        this.stage.ui.timeline.setPointerCapture(event.pointerId);
+        this.scrub = {'playing': this.player.playing};
+        this.player.pause();
+        this.onScrubMove(event);
+    }
+
+    /**
+     * Video timeline pointer move handler - the tip shows the time and the chapter there, and scrubbing moves the film
+     *
+     * @param {PointerEvent} event - The event
+     */
+    onScrubMove(event) {
+        const time = this.timelineTime(event);
+        const {timeline, tip} = this.stage.ui;
+        tip.textContent = `${filmTime(time)} · ${reel.film.scenes[cinemaSceneIndex(reel, time)].title}`;
+        const halfTip = tip.offsetWidth / 2;
+        const trackWidth = timeline.getBoundingClientRect().width;
+        tip.style.left = `${Math.max(halfTip, Math.min(trackWidth - halfTip, trackWidth * time / reel.duration))}px`;
+        tip.classList.add('shown');
+        if (this.scrub !== null) {
+            this.player.seek(time);
+            this.requestFrame();
+        }
+    }
+
+    /**
+     * Video timeline pointer up handler - stop scrubbing, and play on if the film was playing
+     */
+    onScrubEnd() {
+        if (this.scrub !== null) {
+            if (this.scrub.playing && this.player.time < reel.duration) {
+                this.player.play();
+            }
+            this.scrub = null;
+            this.requestFrame();
+        }
+    }
+
+    /**
+     * Video timeline pointer leave handler - hide the tip, unless scrubbing
+     */
+    onScrubLeave() {
+        if (this.scrub === null) {
+            this.stage.ui.tip.classList.remove('shown');
+        }
+    }
+
+    /**
+     * User activity handler - the pointer moved or a key was pressed, so show the video's controls
+     */
+    onActivity() {
+        this.lastActivity = this.window.performance.now();
     }
 
     /**
@@ -612,10 +840,14 @@ export class App {
     }
 
     /**
-     * Detail handler - cycle through automatic and the fixed detail levels
+     * Detail handler - set the detail setting, or cycle through automatic and the fixed detail levels
+     *
+     * @param {?string} [quality] - The detail setting - null cycles
      */
-    onQuality() {
-        const index = (qualitySettings.indexOf(this.quality) + 1) % qualitySettings.length;
+    onQuality(quality = null) {
+        const index = quality !== null ?
+            qualitySettings.indexOf(quality) :
+            (qualitySettings.indexOf(this.quality) + 1) % qualitySettings.length;
         this.quality = qualitySettings[index];
         if (index > 0) {
             this.level = index - 1;
@@ -680,6 +912,12 @@ export class App {
      * @param {KeyboardEvent} event - The event
      */
     onKeyDown(event) {
+        // A focused form control keeps its own keys, and a focused button its space bar
+        this.onActivity();
+        const tagName = event.target.tagName ?? '';
+        if (tagName === 'INPUT' || tagName === 'SELECT' || (tagName === 'BUTTON' && event.key === ' ')) {
+            return;
+        }
         const handler = (this.page === 'video' ? videoKeys : viewerKeys)[event.key.toLowerCase()] ?? null;
         if (handler !== null && this.stage !== null && !event.altKey && !event.ctrlKey && !event.metaKey) {
             event.preventDefault();
@@ -715,22 +953,13 @@ export class App {
         }
     }
 
-    // Pointer up handler - the end of a drag lets the view ease back; a click on the video's timeline moves the film,
-    // and elsewhere plays or pauses it
-    onPointerUp(event) {
+    // Pointer up handler - the end of a drag lets the view ease back, and a click on the video plays or pauses it
+    onPointerUp() {
         const {pointer} = this;
         this.pointer = null;
         this.look.release();
         if (pointer !== null && !pointer.isDrag && this.page === 'video') {
-            const rect = this.stage.overlay.getBoundingClientRect();
-            const {width, height} = this.size();
-            const letterboxBottom = this.stage.controls.offsetHeight + 34;
-            const time = filmTimelineTime(event.clientX - rect.left, event.clientY - rect.top, width, height, letterboxBottom);
-            if (time !== null) {
-                this.player.seek(time);
-            } else {
-                this.onPlay();
-            }
+            this.onPlay();
         }
         this.requestFrame();
     }
@@ -751,12 +980,23 @@ export class App {
  */
 export const videoKeys = {
     ' ': (app) => app.onPlay(),
-    'arrowleft': (app) => app.onChapter(-1),
-    'arrowright': (app) => app.onChapter(1),
+    'k': (app) => app.onPlay(),
+    'arrowleft': (app) => app.onSeek(app.player.time - 5),
+    'arrowright': (app) => app.onSeek(app.player.time + 5),
+    'j': (app) => app.onSeek(app.player.time - 10),
+    'l': (app) => app.onSeek(app.player.time + 10),
+    'home': (app) => app.onSeek(0),
+    'end': (app) => app.onSeek(reel.duration),
+    ...Object.fromEntries([...'0123456789'].map((digit) => [digit, (app) => app.onSeek(reel.duration * Number(digit) / 10)])),
+    'p': (app) => app.onChapter(-1),
+    'n': (app) => app.onChapter(1),
+    'arrowup': (app) => app.onVolume(app.settings.volume + 0.1),
+    'arrowdown': (app) => app.onVolume(app.settings.volume - 0.1),
     'r': (app) => app.onRestart(),
     'm': (app) => app.onToggle('sound'),
     'c': (app) => app.onToggle('captions'),
-    'q': (app) => app.onQuality()
+    'q': (app) => app.onQuality(),
+    'f': (app) => app.onFullscreen()
 };
 
 
@@ -780,6 +1020,39 @@ export const viewerKeys = {
     'r': (app) => app.onReset(),
     'q': (app) => app.onQuality()
 };
+
+
+// An icon's element model - an SVG of its path
+function iconElements(icon) {
+    return {
+        'svg': 'svg', 'attr': {'viewBox': '0 0 24 24', 'width': '24', 'height': '24', 'aria-hidden': 'true'},
+        'elem': {'svg': 'path', 'attr': {'d': icons[icon][1], 'fill': 'currentColor'}}
+    };
+}
+
+
+// A control bar icon button's element model - its icon, labeled, with its key in its tooltip
+function iconButton(name, icon, key, onClick) {
+    const [label] = icons[icon];
+    return {
+        'html': 'button',
+        'attr': {'type': 'button', 'class': name, 'data-icon': icon, 'aria-label': label, 'title': `${label} (${key})`},
+        'callback': {'click': onClick},
+        'elem': iconElements(icon)
+    };
+}
+
+
+// Set a control bar icon button's icon and label, if it's changed
+function iconButtonSet(button, icon, key) {
+    if (button.getAttribute('data-icon') !== icon) {
+        const [label] = icons[icon];
+        button.setAttribute('data-icon', icon);
+        button.setAttribute('aria-label', label);
+        button.setAttribute('title', `${label} (${key})`);
+        renderElements(button, iconElements(icon));
+    }
+}
 
 
 // The header's height, in pixels
