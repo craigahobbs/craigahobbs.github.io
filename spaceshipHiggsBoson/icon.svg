@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+    <defs>
+        <clipPath id="tile"><rect width="32" height="32" rx="6"/></clipPath>
+        <radialGradient id="sky" cx="0.5" cy="0.45" r="0.75">
+            <stop offset="0" stop-color="#16244a"/>
+            <stop offset="1" stop-color="#05070f"/>
+        </radialGradient>
+        <radialGradient id="plume">
+            <stop offset="0" stop-color="#e6d4ff"/>
+            <stop offset="0.35" stop-color="#b48cff" stop-opacity="0.9"/>
+            <stop offset="1" stop-color="#b48cff" stop-opacity="0"/>
+        </radialGradient>
+    </defs>
+    <g clip-path="url(#tile)">
+        <rect width="32" height="32" fill="url(#sky)"/>
+        <circle cx="5" cy="6" r="0.7" fill="#ffffff" opacity="0.8"/>
+        <circle cx="12.5" cy="3.5" r="0.5" fill="#ffffff" opacity="0.6"/>
+        <circle cx="27" cy="25" r="0.6" fill="#ffffff" opacity="0.7"/>
+        <circle cx="22" cy="29" r="0.45" fill="#ffffff" opacity="0.5"/>
+        <circle cx="5.2" cy="25.2" r="5.5" fill="url(#plume)"/>
+        <g transform="rotate(-35 16 16)">
+            <ellipse cx="16" cy="16" rx="3.8" ry="10.5" fill="none" stroke="#2d7fae" stroke-width="2.6"/>
+            <path d="M4.8 14.4L7.6 15.2V16.8L4.8 17.6Z" fill="#9aa1b4"/>
+            <rect x="7.2" y="14.9" width="19" height="2.2" rx="1.1" fill="#c9d1de"/>
+            <path d="M24 14.2H26.4Q29 14.2 29 16Q29 17.8 26.4 17.8H24Z" fill="#e8edf5"/>
+            <path d="M16 5.5A3.8 10.5 0 0 1 16 26.5" fill="none" stroke="#5fd0ff" stroke-width="2.6"/>
+            <rect x="18.3" y="9" width="2.2" height="2.6" rx="0.5" fill="#e2b840" transform="rotate(20 19.4 10.3)"/>
+            <rect x="18.3" y="20.4" width="2.2" height="2.6" rx="0.5" fill="#e2b840" transform="rotate(-20 19.4 21.7)"/>
+        </g>
+    </g>
+</svg>
