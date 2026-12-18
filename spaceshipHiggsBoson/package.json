@@ -1,0 +1,32 @@
+{
+    "type": "module",
+    "name": "spaceship-higgs-boson",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Spaceship Higgs-Boson - a simulation of a spaceship powered by a Higgs-Boson drive",
+    "homepage": "https://craigahobbs.github.io/spaceshipHiggsBoson/",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/craigahobbs/craigahobbs.github.io.git"
+    },
+    "license": "MIT",
+    "author": {
+        "name": "Craig A. Hobbs",
+        "email": "craigahobbs@gmail.com",
+        "url": "https://github.com/craigahobbs"
+    },
+    "scripts": {
+        "test": "node --test \"test/**/*.js\""
+    },
+    "dependencies": {
+        "bare-script": "~5.3",
+        "picosong": "~1.0",
+        "picovox": "~2.0"
+    },
+    "devDependencies": {
+        "c8": "~12.0",
+        "jsdoc": "~4.0",
+        "jsdom": "~31.0",
+        "simple-esm-lint": "~1.0"
+    }
+}

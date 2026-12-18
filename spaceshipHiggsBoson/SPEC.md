@@ -4,17 +4,39 @@ A simulation of a spaceship powered by a Higgs-Boson drive
 
 ## Specification
 
-Create a novel theoretical spacecraft design that uses the Higgs Boson as part of its propulsion. Create a 3D rendering of such a spacecraft in orbit of Earth, and launching for Alpha Centauri.
+Create a novel theoretical spacecraft design that uses the Higgs Boson as part of its propulsion. Create a 3D rendering
+of such a spacecraft in orbit of Earth, and launching for Alpha Centauri.
+
+The application's pages:
+
+- **Video** - a film of the ship's round trip to Alpha Centauri, rendered live in 3D on a canvas. Its dialogue is said
+  aloud (PicoVox) - Mission Control's and the tug's voices over the radio - with optional closed captions, and it has
+  a score (picosong), sound effects, and end credits, like a real movie. The film's sound effects - the drive, the
+  bubble's hum, the thrusters, the docking - are synthesized from a general sound-effect model that a film can use
+  for any context (explosions, clatter, machines, weather). The ship is detailed, and tugs assemble it in orbit. Its
+  turnovers are suspenseful - the drive cuts off, the ship flips on its thrusters, and its bubble falters. Its
+  arrivals are drawn out, a good time to look around - the drive shuts down, the ship turns about, and its
+  destination grows from a point of light to a globe that fills the sky, to scale. Coming home, the Earth and the Moon
+  come into view, the ship passes behind the Moon, and the Earth rises over its edge, with a score to match. Its
+  planets are textured - continents, seas, ice, clouds, city lights, the Moon's maria and craters, and a gas giant's
+  bands, storm, and rings - under the Milky Way. Drag the film to look around from the director's camera. With a VR
+  headset, enter VR to watch it from inside the scene, at the director's camera, comfortably (no turning, level
+  horizon, blinks at cuts, a vignette when moving fast).
+- **Storyboard** - the film, shot by shot - a still of each shot, its camera, action, dialogue, sounds, and music
+- **Cast** - the film's actors, voices, and locations
+- **Viewer** - the ship in 3D, with its components labeled and its drive's specifications
+- **About** - the ship's design, the physics of its drive, and its mission
+
+The 3D renderer adjusts its detail to the machine's measured performance - it tries each higher detail level while
+frames are fast, and it drops a level only when frames stay slow (not for a one-time hitch). The status shows the
+frame rate at every detail setting.
 
 ## Implementation
 
-Implement the application described above:
-
-- First, read the bare-script skill and `CLAUDE.md`.
-- Implement the application in `spaceshipHiggsBoson.bare` with the main function `spaceshipHiggsBosonMain()`, which
-  `spaceshipHiggsBoson.md` calls. Escape user-provided text with `markdownEscape` before printing it as Markdown.
-- Write unit tests in `test/testSpaceshipHiggsBoson.bare` using the skill's unittest.bare and unittestMock.bare
-  patterns - a render test per page state, a test for each named handler, and a callback-binding test for
-  each control - with 100% coverage.
+- Read `CLAUDE.md` and the javascript-build skill.
+- The application is JavaScript ES modules in `lib/`, run by `index.html` with an import map that points the packages
+  at `vendor/`. The runtime dependencies are bare-script, picosong, and picovox - add no others.
+- Write unit tests in `test/` with 100% coverage - a render test per page state, a test for each named handler, and a
+  callback-binding test for each control.
 - Run `make commit` and fix every test failure and lint warning until it passes.
-- Do not run `make run` - it starts a web server that never returns. The user runs it after this session ends.
+- Do not run `make run` - it starts a web server that never returns. The user runs it.

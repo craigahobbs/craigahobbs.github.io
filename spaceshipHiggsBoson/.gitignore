@@ -1,2 +1,6 @@
 /build/
-/Makefile.tool
+/node_modules/
+/Makefile.base
+/jsdoc.json
+/package-lock.json
+.DS_Store

@@ -4,71 +4,129 @@ Notes for coding agents working in this directory.
 
 ## Project overview
 
-Spaceship Higgs-Boson is a [BareScript](https://craigahobbs.github.io/bare-script/) frontend application that runs in
-[MarkdownUp](https://craigahobbs.github.io/markdown-up/). A simulation of a spaceship powered by a Higgs-Boson drive
+Spaceship Higgs-Boson is a browser application - a simulation of a spaceship powered by a Higgs-Boson drive - written
+in JavaScript (ES modules, no bundler) and developed using [javascript-build](https://github.com/craigahobbs/javascript-build#readme).
+The application specification is `SPEC.md`.
 
-The application specification is `SPEC.md`. The application is `spaceshipHiggsBoson.bare`, whose main function
-`spaceshipHiggsBosonMain()` is called from `spaceshipHiggsBoson.md`. It includes its parts:
+`index.html` is the page: its import map points the packages at `vendor/`, and it runs `lib/app.js`. The modules:
 
-- `spaceshipHiggsBosonCinema.bare` - the cinematography library - a cinema model (Schema Markdown) of films, scenes,
-  shots, camera moves, actor blocking and beats, dialogue (each speaker's voice actor, and a line's emotion), titles,
-  and sound cues, and its executor
-- `spaceshipHiggsBosonFilm.bare` - the film of the voyage, in the cinema model, and its sets and cast
-- `spaceshipHiggsBosonStoryboard.bare` - the storyboard page - the film, shot by shot
-- `spaceshipHiggsBosonCast.bare` - the cast page - the film's actors, voices, and locations
-- `spaceshipHiggsBosonModels.bare` - the detail levels, meshes, and scene objects
-- `spaceshipHiggsBosonRender.bare` - the 3D renderer
-- `spaceshipHiggsBosonPhysics.bare` - the mission and drive physics
-- `spaceshipHiggsBosonAbout.bare` - the about page
+- `lib/app.js` - the application - the pages (video, storyboard, cast, viewer, and about), the header, the controls
+  and the keyboard, the render loop and the detail level's adaptation, the settings (local storage) and the playback
+  state (session storage), and entering VR
+- `lib/cinema.js` - the cinematography library - a cinema model (Schema Markdown) of films, scenes, shots, camera
+  moves, actor blocking and beats, dialogue (each speaker's voice actor, a line's emotion, and the radio), titles,
+  sound effects and sound cues, and music cues, and its executor - frames, the storyboard, the cast, and the 2D overlay (titles, the credits roll,
+  letterbox, captions)
+- `lib/film.js` - the film of the voyage, in the cinema model - its sets (the approaches to scale, with their far bodies
+  drawn nearer and smaller), its cast (the ship's assembly by tugs, and its drive's beats), its scenes, its sound
+  effects, its end credits, and its HUD
+- `lib/score.js` - the film's score - each scene's music cue, in picosong's Song Markdown
+- `lib/player.js` - the film player - its clock, and the dialogue, sound, and music it schedules ahead
+- `lib/audio.js` - the audio output - the music, voice, radio, and effects buses, and the layered sound effects and
+  their stock library
+- `lib/voice.js` and `lib/voiceWorker.js` - the dialogue's voices - PicoVox, synthesized in a module worker
+- `lib/music.js` - the music - picosong cues, crossfaded
+- `lib/renderer.js` - the WebGL renderer (flat views and VR eyes) - meshes covered by surfaces' textures, and the sky
+- `lib/scene.js` - scenes, cameras, and meshes
+- `lib/models.js` - the detail levels, the meshes, and the scene objects (the ship and its lights, the tug, Earth, the
+  globe of the gas giant and the Moon, the stars)
+- `lib/surfaces.js` - the surfaces' textures, made procedurally on first use - the Earth's land, seas, ice, city lights,
+  and clouds, the Moon's maria and craters, the gas giant's bands, storm, and rings, the Milky Way, and their fine
+  detail
+- `lib/math3d.js` - vectors and matrices
+- `lib/physics.js` - the mission and drive physics
+- `lib/comfort.js` - VR comfort - the viewer's rig follows the director's camera
+- `lib/xr.js` - the film in VR (WebXR)
+- `lib/pages.js` - the storyboard, cast, and about pages, and their stills
+- `lib/elements.js` - element model rendering
+- `lib/style.js` - the shared colors and fonts
 
-Each part's unit tests are in its `test/test<Part>.bare` file (for example, `test/testSpaceshipHiggsBosonCinema.bare`),
-with shared helpers in `test/testSpaceshipHiggsBosonHelpers.bare`.
-The Makefile includes [python-build](https://github.com/craigahobbs/python-build#readme)'s `Makefile.tool`,
-downloaded on first use, which builds a Python virtual environment with the `bare` CLI and MarkdownUp.
+Each module's unit tests are in `test/test<Module>.js`. The shared mocks are in `test/mocks.js`: WebGL, the 2D
+canvas, Web Audio, Worker, WebXR, and a jsdom window with all of them installed.
 
-The project is publishable as-is on GitHub Pages: `index.html` loads MarkdownUp, which fetches `spaceshipHiggsBoson.md`,
-and the empty `.nojekyll` file keeps GitHub Pages from processing the Markdown and `.bare` files with Jekyll.
+## Publishing
 
-The video says its dialogue aloud with MarkdownUp's `voiceSay` - the player's tick says the lines `cinemaLines` lists,
-each in its voice actor's voice and with its emotion, and lines may overlap. The video's Mute and CC controls are
-independent settings - the sound (the dialogue and the sound cues) and the dialogue's closed captions. A browser may
-not let audio start until the user interacts with the page, so a video that would play with sound waits (`waiting`,
-showing "Click to play") until MarkdownUp's `voiceReady` is true.
+The site is this directory, which GitHub Pages serves from the main branch
+(https://craigahobbs.github.io/spaceshipHiggsBoson/). The empty `.nojekyll` file keeps GitHub Pages from processing it
+with Jekyll. `vendor/` holds the packages the page loads, and it is committed. `make vendor` copies them from
+`node_modules` (`make commit` runs it), so the committed packages are the ones `package.json` names.
 
-## Authoring BareScript code
+## Dependencies
 
-Before writing, modifying, or reviewing BareScript code, read the bare-script skill. It is the reference for the
-language, the built-in and include libraries, the MarkdownUp application pattern, and the unit-test and mocking pattern.
+The runtime dependencies are the maintainer's own three packages:
+
+- bare-script, for Schema Markdown and Markdown parsing
+- picosong, for the score
+- picovox, for the voices
+
+Don't add a dependency without the user's agreement. That includes three.js and other 3D libraries: the renderer is
+our own.
+
+## Sound
+
+The film's sound has three parts:
+
+- **Dialogue:** said aloud with PicoVox, each line in its voice actor's voice and with its emotion. Lines may overlap.
+  A voice heard over the radio (`radio` in the film's voices) plays through a band filter.
+- **Effects:** the film's sound cues. A cue names a sound effect - the film's own (the film's `effects`) or a stock one
+  (`soundEffects` in `lib/audio.js`) - and may set its duration, volume, and pan.
+- **Score:** each scene's music cue, crossfaded at cuts and ducked under the dialogue.
+
+A sound effect is layers, synthesized with Web Audio. Each layer is a source (an oscillator or noise) with a pitch
+sweep, an optional filter sweep, an envelope (delay, attack, hold, release), an optional wobble (an LFO on its volume,
+pitch, or filter), and an optional repeat (count, interval, jitter, and variation, seeded, so the same each time). A
+sustained layer holds, or repeats, for its cue's duration, and resumes mid-way when the film starts or moves. Compose a
+new sound from these before adding code: a thud is a low sine drop with filtered noise, a clatter is repeated
+bandpassed noise with jitter, and an engine is sustained filtered noise with a wobble.
+
+The video's Mute and CC controls are independent settings: one for the sound, one for the dialogue's closed captions.
+A browser may not let audio start until the user interacts with the page. So a video that would play with sound waits
+(the player's `waiting`, which shows "Click to play") until the audio context is running.
+
+## VR
+
+The video page offers Enter VR when `navigator.xr` supports immersive-vr. In VR the viewer is in the film's scene,
+placed at the director's camera at every cut (1 scene unit = 10 m). Comfort rules, in `lib/comfort.js`:
+
+- The viewer is never turned: the heading changes only at a cut, under a brief blink, and the horizon stays level.
+- Between cuts, the viewer's position follows the camera through a critically damped spring.
+- A cut or a seek is a teleport under the blink.
+- A vignette narrows the view while moving fast.
+- Squeezing a grip and pulling moves the viewer. A thumbstick press recenters.
+
+Titles and captions are on a panel ahead. On the flat video, dragging looks around from the camera, and the view eases
+back on release.
+
+The renderer's world mirrors GL's handedness (its right is cross(y, forward)), so the view matrices are reflections and
+the front faces are clockwise (`gl.frontFace(gl.CW)`).
 
 ## Commands
 
-- `make commit` - run the unit tests and lint; the gate before committing
-- `make test` - run the unit tests (`TEST=<name>` runs one test)
-- `make lint` - lint every script standalone
-- `make run` - view the application in a browser (for the user, not for a coding agent - it starts a server that
-  never returns)
-- `make clean` - remove the build directory and the downloaded python-build `Makefile.tool`
+- `make commit` - run the unit tests, lint, the documentation build, and the 100% coverage check, and copy the
+  packages into `vendor/`; the gate before committing
+- `make test` - run the unit tests (`TEST=<name>` runs the tests whose names match)
+- `make lint` - run simple-esm-lint on `lib/` and `test/`
+- `make cover` - run the unit tests with the 100% coverage check
+- `make run` - serve the site at http://localhost:8000/ (for the user, not for a coding agent - it never returns)
+- `make clean` - remove the build directory, `node_modules`, and the downloaded javascript-build files
 
-`make commit`, `make test`, and `make lint` depend on `spaceshipHiggsBoson.bare`, which the Makefile otherwise generates with
-Claude Code - create `spaceshipHiggsBoson.bare` before running them.
+## javascript-build
 
-## python-build
-
-This is a [python-build](https://github.com/craigahobbs/python-build#readme) `Makefile.tool` project. Read the
-python-build skill before running tests, lint, or changing the Makefile:
-[`../../python-build/SKILL.md`](../../python-build/SKILL.md) if that file exists, otherwise
-[https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md).
+Read the javascript-build skill before running tests or lint, or changing the Makefile:
+[`../../javascript-build/SKILL.md`](../../javascript-build/SKILL.md) if that file exists, otherwise
+[https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md).
+A Makefile recipe must be portable: never a web browser.
 
 ## Responsible Maintenance
 
 This project follows [Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/): 100% unit test
 coverage, minimal total dependencies, pedantic static analysis, and no unused code. The Responsible Maintenance skill
-(https://craigahobbs.github.io/responsible-maintenance/SKILL.md) says how. After a meaningful code change, run a
-profile-guided optimization loop and then a simplification loop - the bare-script skill's "Optimizing and simplifying
-BareScript" section defines those loops.
+(https://craigahobbs.github.io/responsible-maintenance/SKILL.md) says how. After a meaningful code change, run the
+javascript-build skill's profile-guided optimization loop, and then its simplification loop.
 
 ## Conventions
 
-- The unit tests must pass with 100% coverage - `make test` fails otherwise.
+- The unit tests must pass with 100% coverage - `make commit` fails otherwise.
 - Each page state has a render test, each named handler has a test, and each control's callback binding is tested.
-- Escape user-provided text with `markdownEscape` before printing it as Markdown.
+- Modules take the browser objects they use - the window, the document, the WebGL context, the audio output - as
+  arguments, so that the tests can pass mocks.

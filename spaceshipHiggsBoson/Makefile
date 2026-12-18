@@ -1,78 +1,53 @@
-# Download python-build
-PYTHON_BUILD_DIR ?= ../../python-build
+# Licensed under the MIT License
+# https://github.com/craigahobbs/craigahobbs.github.io/blob/main/LICENSE
+
+
+# Download javascript-build
+JAVASCRIPT_BUILD_DIR ?= ../../javascript-build
 define WGET
 ifeq '$$(wildcard $(notdir $(1)))' ''
 $$(info Downloading $(notdir $(1)))
-$$(shell [ -f $(PYTHON_BUILD_DIR)/$(notdir $(1)) ] && cp $(PYTHON_BUILD_DIR)/$(notdir $(1)) . || $(call WGET_CMD, $(1)))
+$$(shell [ -f $(JAVASCRIPT_BUILD_DIR)/$(notdir $(1)) ] && cp $(JAVASCRIPT_BUILD_DIR)/$(notdir $(1)) . || $(call WGET_CMD, $(1)))
 endif
 endef
 WGET_CMD = if command -v wget >/dev/null 2>&1; then wget -q -c $(1); else curl -f -Os $(1); fi
-$(eval $(call WGET, https://craigahobbs.github.io/python-build/Makefile.tool))
+$(eval $(call WGET, https://craigahobbs.github.io/javascript-build/Makefile.base))
+$(eval $(call WGET, https://craigahobbs.github.io/javascript-build/jsdoc.json))
 
 
-# Include python-build
-include Makefile.tool
+# Include javascript-build
+USE_JSDOM := 1
+include Makefile.base
 
 
 # The maintainer's own packages are exempt from the minimum release age
-RELEASE_AGE_EXCLUDE := bare-script chisel markdown-up schema-markdown
-
-
-# Development dependencies
-TESTS_REQUIRE := bare-script markdown-up
-
-
-# The application
-APP := spaceshipHiggsBoson
-
-
-help:
-	@echo "            [run]"
+RELEASE_AGE_EXCLUDE := bare-script picosong picovox
 
 
 clean:
-	rm -rf Makefile.tool
+	rm -rf Makefile.base jsdoc.json
 
 
-# The coding agent - Claude Code, Claude Code with an Ollama model (OLLAMA="model"), or Grok Build (GROK=1)
-ifneq ($(GROK),)
-AGENT := Grok Build
-AGENT_CMD := grok --effort high
-else ifneq ($(OLLAMA),)
-AGENT := Claude Code with $(OLLAMA)
-AGENT_CMD := ollama launch claude --model $(OLLAMA) --yes --
-else
-AGENT := Claude Code
-AGENT_CMD := claude --model opus --effort high
-endif
+help:
+	@echo '            [run|vendor]'
 
 
-# Generate the application from its specification, if it doesn't exist. The coding agent runs interactively
-# with file edits pre-approved - exit the session when it finishes
-$(APP).bare: | $(DEFAULT_VENV_BUILD)
-	@test -z "$$CLAUDECODE$$GROK_AGENT" || { echo "$@ does not exist - create it first (it is not generated inside a coding agent)"; exit 1; }
-	@echo
-	@echo "========================================================================"
-	@echo "  Generating $@ from SPEC.md with $(AGENT)..."
-	@echo "========================================================================"
-	@echo
-	$(AGENT_CMD) --permission-mode acceptEdits @SPEC.md
-	test -f $@
+# The site is this directory, as GitHub Pages serves it - the page (index.html), the application (lib/), and its
+# packages (vendor/ - each its npm package's library, which the page's import map names). make vendor copies the
+# packages from node_modules (bare-script without its command-line tool and its include sources - the browser's
+# includes are compiled into includeSource.js), and make commit runs it, so that the committed packages are package.json's.
+.PHONY: vendor
+commit: vendor
+vendor: build/npm.build
+	rm -rf vendor
+	for PACKAGE in bare-script picosong picovox; do \
+		mkdir -p vendor/$$PACKAGE && \
+		cp -R node_modules/$$PACKAGE/lib node_modules/$$PACKAGE/package.json node_modules/$$PACKAGE/LICENSE vendor/$$PACKAGE/ || exit 1; \
+	done
+	rm -rf vendor/bare-script/lib/include vendor/bare-script/lib/bare.js vendor/bare-script/lib/optionsNode.js
 
 
-# Run the unit tests (TEST="testName" runs one test); -d surfaces builtin debug logs
-test: $(DEFAULT_VENV_BUILD) $(APP).bare
-	$(DEFAULT_VENV_BIN)/bare -d -m test/runTests.bare$(if $(TEST), -v vUnittestTest "'$(TEST)'")
-
-
-# Lint every script standalone. -x lints and executes (libraries + test files);
-# -s lints the test runners without executing them (that's `make test`).
-lint: $(DEFAULT_VENV_BUILD) $(APP).bare
-	$(DEFAULT_VENV_BIN)/bare -x -m *.bare test/test*.bare
-	$(DEFAULT_VENV_BIN)/bare -s -m test/runTests.bare
-
-
-# View the application in a browser (MarkdownUp local server)
+# Serve the site locally - http://localhost:8000/ (for the user, not for a coding agent - it never returns)
 .PHONY: run
-run: $(DEFAULT_VENV_BUILD) $(APP).bare
-	$(DEFAULT_VENV_BIN)/markdown-up $(APP).md
+run: vendor
+	python3 -m http.server

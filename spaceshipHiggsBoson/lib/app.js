@@ -1,0 +1,872 @@
+// Licensed under the MIT License
+// https://github.com/craigahobbs/craigahobbs.github.io/blob/main/LICENSE
+
+/**
+ * Spaceship Higgs-Boson - a simulation of a spaceship powered by a Higgs-Boson drive.
+ *
+ * The ISV Scalar Dawn is a theoretical spacecraft that uses the Higgs boson twice. Its Higgs factory ring produces
+ * Higgs bosons whose coherent excitation of the Higgs field suppresses the ship's inertial mass, and the bosons'
+ * decay products, collimated by a magnetic nozzle, are its exhaust. The application's pages are a film of the ship's
+ * round trip to Alpha Centauri - with its dialogue said aloud, closed captions, and a score, which can be watched in
+ * VR - the film's storyboard and cast, a 3D ship viewer, and an about page. The 3D renderer adjusts its detail to the
+ * machine's measured performance.
+ *
+ * @module lib/app
+ */
+
+import {Renderer, drawLabels, flatView} from './renderer.js';
+import {Stills, aboutPage, castPage, storyboardPage} from './pages.js';
+import {VRSession, vrSupported} from './xr.js';
+import {accelG, driveSpecs, formatScientific, restMassTonnes, shipName} from './physics.js';
+import {accentColor, fontFamily, overlayStyle, panelFill, panelStroke, textColor, textDim} from './style.js';
+import {cinemaCuts, cinemaFrame, cinemaOverlay, drawText} from './cinema.js';
+import {
+    filmChapterTime, filmHud, filmLetterboxTop, filmScene, filmTimelineTime, filmVariables, reel
+} from './film.js';
+import {qualityLevels, viewerPitch, viewerScene, viewerYaw} from './models.js';
+import {FilmPlayer} from './player.js';
+import {LookAround} from './comfort.js';
+import {Music} from './music.js';
+import {Output} from './audio.js';
+import {Voices} from './voice.js';
+import {cameraTurn} from './scene.js';
+import {renderElements} from './elements.js';
+import {score} from './score.js';
+
+
+/** The application's title */
+export const appTitle = 'Spaceship Higgs-Boson';
+
+
+/**
+ * The application's pages
+ *
+ * @type {Object[]}
+ */
+export const appPages = [
+    {'name': 'video', 'title': 'Video'},
+    {'name': 'storyboard', 'title': 'Storyboard'},
+    {'name': 'cast', 'title': 'Cast'},
+    {'name': 'viewer', 'title': 'Viewer'},
+    {'name': 'about', 'title': 'About'}
+];
+
+
+// The storage key of the user settings (local storage), and the prefix of the pages' playback state (session storage)
+const settingsKey = 'spaceshipHiggsBoson';
+
+
+/**
+ * The default user settings
+ *
+ * @type {Object}
+ */
+export const settingsDefault = {'quality': 'auto', 'autoRotate': true, 'drive': true, 'labels': true, 'sound': true, 'captions': false};
+
+
+/**
+ * The default playback state of each page - the video's position and play state, and the viewer's camera
+ *
+ * @type {Object}
+ */
+export const playbackDefault = {
+    'video': {'time': 0, 'playing': true},
+    'viewer': {'yaw': viewerYaw, 'pitch': viewerPitch, 'zoom': 1, 'spin': 0}
+};
+
+
+/** The detail settings - automatic, or a fixed detail level */
+export const qualitySettings = ['auto', 'low', 'medium', 'high', 'ultra'];
+
+
+// The frame budget - the frame interval of the frame rate the detail levels target (milliseconds)
+const frameBudget = 1000 / 30;
+
+
+// The run of slow frames that drops a detail level - a hitch of up to a second slows the smoothed interval for less
+// than the run - and the first run of fast frames that raises one
+const slowRun = 30;
+const fastRun = 50;
+
+
+// The prompt of a video that's waiting to start
+const waitingPrompt = 'Click to play';
+
+
+// A pointer that moves farther than this (pixels) is a drag, not a click
+const dragPixels = 4;
+
+
+/**
+ * Load values from storage - invalid or missing values are the defaults
+ *
+ * @param {Storage} storage - The storage
+ * @param {string} key - The storage key
+ * @param {Object} defaults - The default values
+ * @returns {Object}
+ */
+export function storageLoad(storage, key, defaults) {
+    let saved;
+    try {
+        saved = JSON.parse(storage.getItem(key));
+    } catch {
+        saved = null;
+    }
+    const values = {...defaults};
+    if (saved !== null && typeof saved === 'object' && !Array.isArray(saved)) {
+        for (const [name, value] of Object.entries(defaults)) {
+            if (typeof saved[name] === typeof value) {
+                values[name] = saved[name];
+            }
+        }
+    }
+    return values;
+}
+
+
+/**
+ * Parse the application's URL hash parameters - "page" and "quality"
+ *
+ * @param {string} hash - The URL's hash (e.g. "#page=viewer")
+ * @returns {Object} The "page" and the "quality" (null if it's not given)
+ */
+export function hashParams(hash) {
+    const params = new URLSearchParams(hash.replace(/^#/, ''));
+    return {'page': params.get('page') ?? 'video', 'quality': params.get('quality')};
+}
+
+
+/**
+ * The starting detail level for a screen size - small (mobile) screens start at medium detail, very large screens at
+ * high detail, and others at ultra
+ *
+ * @param {number} pixels - The screen's pixels
+ * @returns {number}
+ */
+export function qualityStart(pixels) {
+    if (pixels < 400000) {
+        return 1;
+    }
+    return pixels > 4000000 ? 2 : 3;
+}
+
+
+/**
+ * Create a new frame performance tracker - the smoothed frame interval, the runs of slow and fast frames, and the run
+ * of fast frames that raises the detail level
+ *
+ * @param {number} [raiseRun] - The run of fast frames that raises the detail level
+ * @returns {Object}
+ */
+export function perfNew(raiseRun = fastRun) {
+    return {'average': null, 'slowFrames': 0, 'fastFrames': 0, raiseRun};
+}
+
+
+/**
+ * Measure a frame interval - the smoothed interval is the status's frame rate, at any detail setting - and adapt the
+ * automatic detail level to it. A sustained run of frames over the budget drops a level - a hitch (one-time work,
+ * such as making a surface's texture) doesn't. A sustained run of frames well within the budget tries the next level
+ * - the display's refresh rate caps the frame rate, so a fast frame can't say how much more it could draw. A level
+ * that's too slow is dropped, and each drop makes the next try wait four times as long, so that the level doesn't
+ * seesaw.
+ *
+ * @param {Object} state - The state - its "quality", "level", and "perf"
+ * @param {number} frameMs - The frame interval, in milliseconds
+ */
+export function qualityAdapt(state, frameMs) {
+    if (frameMs > 1000) {
+        return;
+    }
+    const {perf} = state;
+    perf.average = perf.average === null ? frameMs : 0.85 * perf.average + 0.15 * frameMs;
+    if (state.quality !== 'auto') {
+        return;
+    }
+    const {level} = state;
+    perf.slowFrames = perf.average > frameBudget && level > 0 ? perf.slowFrames + 1 : 0;
+    perf.fastFrames = perf.average < 0.8 * frameBudget && level < qualityLevels.length - 1 ? perf.fastFrames + 1 : 0;
+    if (perf.slowFrames >= slowRun) {
+        state.level = level - 1;
+        state.perf = perfNew(perf.raiseRun * 4);
+    } else if (perf.fastFrames >= perf.raiseRun) {
+        state.level = level + 1;
+        state.perf = perfNew(perf.raiseRun);
+    }
+}
+
+
+/**
+ * The application
+ */
+export class App {
+    /**
+     * Create the application
+     *
+     * @param {Window} window - The window
+     */
+    constructor(window) {
+        this.window = window;
+        this.page = null;
+        this.settings = storageLoad(window.localStorage, settingsKey, settingsDefault);
+        this.quality = 'auto';
+        this.level = 1;
+        this.perf = perfNew();
+        this.renderer = null;
+        this.stills = null;
+        this.stage = null;
+        this.frameRequest = null;
+        this.lastFrame = null;
+        this.lastSave = 0;
+        this.pointer = null;
+        this.vr = null;
+        this.isVRSupported = false;
+        this.look = new LookAround();
+        this.viewer = {...playbackDefault.viewer};
+
+        // The film's sound - the audio output, the voices, and the music
+        const output = new Output(window);
+        this.output = output;
+        this.voices = new Voices({
+            window,
+            output,
+            'workerURL': new URL('voiceWorker.js', import.meta.url).href,
+            'picovoxURL': import.meta.resolve('picovox/lib/index.js')
+        });
+        this.music = new Music(output, score);
+        this.player = new FilmPlayer({
+            reel, 'variablesFn': filmVariables, output, 'voices': this.voices, 'music': this.music,
+            'clockFn': () => window.performance.now()
+        });
+        this.player.sound = this.settings.sound;
+    }
+
+    /**
+     * Start the application - render the page, and re-render it when the URL's hash changes
+     *
+     * @returns {Promise}
+     */
+    async main() {
+        const {window} = this;
+        window.document.title = appTitle;
+        window.addEventListener('hashchange', () => this.render());
+        window.addEventListener('resize', () => this.resize());
+        window.addEventListener('keydown', (event) => this.onKeyDown(event));
+        window.addEventListener('pagehide', () => this.save());
+        this.isVRSupported = await vrSupported(window.navigator);
+        this.render();
+    }
+
+    // The page's size - the window less the header
+    size() {
+        return {'width': Math.max(320, this.window.innerWidth), 'height': Math.max(320, this.window.innerHeight - headerHeight)};
+    }
+
+    /**
+     * Render the page of the URL's hash
+     */
+    render() {
+        const {window} = this;
+        const {document} = window;
+        const params = hashParams(window.location.hash);
+        this.save();
+        this.stopPage();
+        this.page = params.page;
+
+        // The detail level - set by the URL or the settings, or detected
+        const quality = (params.quality ?? this.settings.quality).toLowerCase();
+        const level = qualitySettings.indexOf(quality) - 1;
+        const {width, height} = this.size();
+        this.quality = level >= 0 ? quality : 'auto';
+        this.level = level >= 0 ? level : qualityStart(width * height * window.devicePixelRatio ** 2);
+        this.perf = perfNew();
+
+        // The header, and the page
+        renderElements(document.body, [headerElements(this.page), {'html': 'div', 'attr': {'id': 'page'}}]);
+        const pageElement = document.getElementById('page');
+        if (!appPages.some((pageInfo) => pageInfo.name === this.page)) {
+            renderElements(pageElement, {'html': 'div', 'attr': {'class': 'document'}, 'elem': {'html': 'p', 'elem': [
+                {'html': 'b', 'elem': {'text': 'Error:'}}, {'text': ` Unknown page "${this.page}"`}
+            ]}});
+        } else if (this.page === 'video' || this.page === 'viewer') {
+            this.renderStage(pageElement);
+        } else {
+            this.stills ??= new Stills(window);
+            const documentWidth = Math.min(width, 1000) - 36;
+            let elements;
+            if (this.page === 'storyboard') {
+                elements = storyboardPage(this.stills, documentWidth, (time) => this.onStoryboardPlay(time));
+            } else if (this.page === 'cast') {
+                elements = castPage(this.stills, documentWidth);
+            } else {
+                elements = aboutPage(this.stills, documentWidth);
+            }
+            renderElements(pageElement, {'html': 'div', 'attr': {'class': 'document'}, 'elem': elements});
+        }
+    }
+
+    // Render the video or viewer page's stage - the WebGL canvas, the overlay canvas, and the controls
+    renderStage(pageElement) {
+        const {document} = this.window;
+        const isVideo = this.page === 'video';
+        const canvas = document.createElement('canvas');
+        const overlay = document.createElement('canvas');
+        overlay.className = 'overlay';
+        overlay.setAttribute('aria-label', isVideo ? `Film - ${reel.film.title}` : `The ${shipName} spacecraft`);
+        overlay.setAttribute('role', 'img');
+        overlay.addEventListener('pointerdown', (event) => this.onPointerDown(event));
+        overlay.addEventListener('pointermove', (event) => this.onPointerMove(event));
+        overlay.addEventListener('pointerup', (event) => this.onPointerUp(event));
+        overlay.addEventListener('pointercancel', () => this.onPointerCancel());
+        const controls = document.createElement('div');
+        controls.className = `controls${isVideo ? ' controls-video' : ''}`;
+        renderElements(controls, this.controls().map(([text, onClick]) => (
+            {'html': 'button', 'attr': {'type': 'button'}, 'callback': {'click': onClick}, 'elem': {text}}
+        )));
+        renderElements(pageElement, {'html': 'div', 'attr': {'class': 'stage'}, 'elem': [canvas, overlay, controls]});
+        this.renderer = new Renderer(canvas.getContext('webgl', {'antialias': true}));
+        this.stage = {canvas, overlay, controls};
+
+        // Restore the page's playback state
+        const playback = storageLoad(this.window.sessionStorage, `${settingsKey}-${this.page}`, playbackDefault[this.page]);
+        if (isVideo) {
+            this.player.seek(playback.time);
+            this.player.playing = false;
+            if (playback.playing) {
+                this.player.play();
+            }
+        } else {
+            this.viewer = playback;
+        }
+        this.resize();
+    }
+
+    // Stop the page - its animation, its sound, and its VR session (ended without a stage, so that it doesn't request
+    // a frame of the page that's gone)
+    stopPage() {
+        if (this.frameRequest !== null) {
+            this.window.cancelAnimationFrame(this.frameRequest);
+            this.frameRequest = null;
+        }
+        this.stage = null;
+        this.lastFrame = null;
+        if (this.vr !== null) {
+            this.vr.end();
+        }
+        this.player.pause();
+    }
+
+    // Save the page's playback state to session storage
+    save() {
+        if (this.page === 'video') {
+            const {time, playing} = this.player;
+            this.window.sessionStorage.setItem(`${settingsKey}-video`, JSON.stringify({time, playing}));
+        } else if (this.page === 'viewer') {
+            this.window.sessionStorage.setItem(`${settingsKey}-viewer`, JSON.stringify(this.viewer));
+        }
+    }
+
+    // Save the user settings to local storage
+    saveSettings() {
+        this.window.localStorage.setItem(settingsKey, JSON.stringify({...this.settings, 'quality': this.quality}));
+    }
+
+    // Size the stage's canvases to the window, and draw
+    resize() {
+        if (this.stage !== null) {
+            const {width, height} = this.size();
+            const ratio = this.window.devicePixelRatio;
+            for (const canvas of [this.stage.canvas, this.stage.overlay]) {
+                canvas.width = Math.round(width * ratio);
+                canvas.height = Math.round(height * ratio);
+                canvas.style.width = `${width}px`;
+                canvas.style.height = `${height}px`;
+            }
+            this.requestFrame();
+        }
+    }
+
+    // Request an animation frame, to draw the page
+    requestFrame() {
+        if (this.frameRequest === null && this.stage !== null) {
+            this.frameRequest = this.window.requestAnimationFrame((now) => this.onFrame(now));
+        }
+    }
+
+    // The animation frame handler - advance the page's animation, draw it, and adapt the detail level
+    onFrame(now) {
+        this.frameRequest = null;
+        const seconds = this.lastFrame === null ? 0 : (now - this.lastFrame) / 1000;
+        const isAnimating = this.page === 'video' ?
+            this.player.playing || this.look.yaw !== 0 || this.look.pitch !== 0 :
+            this.settings.autoRotate;
+        if (this.lastFrame !== null && isAnimating) {
+            qualityAdapt(this, now - this.lastFrame);
+        }
+        this.lastFrame = isAnimating ? now : null;
+
+        // While in VR, the session draws the film
+        if (this.vr === null) {
+            if (this.page === 'video') {
+                this.player.tick();
+                this.look.update(seconds);
+                this.drawVideo();
+            } else {
+                if (this.settings.autoRotate) {
+                    this.viewer.spin = (this.viewer.spin + 12 * seconds) % 360;
+                }
+                this.drawViewer();
+            }
+        }
+
+        // Save the playback state each second, and continue while animating
+        if (now - this.lastSave > 1000) {
+            this.lastSave = now;
+            this.save();
+        }
+        if (isAnimating) {
+            this.requestFrame();
+        }
+    }
+
+    // Draw the video's frame - the film through the viewer's look, the cinematic overlay, and the heads-up display
+    drawVideo() {
+        const {width, height} = this.size();
+        const ratio = this.window.devicePixelRatio;
+        const frame = cinemaFrame(reel, this.player.time, filmVariables);
+        const scene = filmScene(frame, this.level);
+        const camera = cameraTurn(frame.camera, this.look.yaw, this.look.pitch);
+        this.renderer.render(scene, [flatView(camera, Math.round(width * ratio), Math.round(height * ratio))], {
+            'eye': camera.eye, 'pixelScale': ratio, 'background': true, 'labels': false
+        });
+        const ctx = this.overlayContext();
+        const letterboxBottom = this.stage.controls.offsetHeight + 34;
+        drawLabels(ctx, scene, camera, width, height);
+        const overlayFrame = this.settings.captions ? frame : {...frame, 'dialogue': null};
+        cinemaOverlay(ctx, overlayFrame, width, height, {...overlayStyle, 'letterboxTop': filmLetterboxTop, letterboxBottom});
+        filmHud(ctx, frame, width, height, letterboxBottom, this.statusText());
+        if (this.player.waiting) {
+            drawPrompt(ctx, waitingPrompt, width, height);
+        }
+    }
+
+    // Draw the viewer's frame - the ship, its specifications, and the status
+    drawViewer() {
+        const {width, height} = this.size();
+        const ratio = this.window.devicePixelRatio;
+        const {drive, labels} = this.settings;
+        const scene = viewerScene({...this.viewer, 'time': this.window.performance.now() / 1000, drive, labels}, this.level);
+        this.renderer.render(scene, [flatView(scene.camera, Math.round(width * ratio), Math.round(height * ratio))], {
+            'eye': scene.camera.eye, 'pixelScale': ratio, 'background': true, 'labels': false
+        });
+        const ctx = this.overlayContext();
+        drawLabels(ctx, scene, scene.camera, width, height);
+        viewerHud(ctx, this.settings.drive, width, height - this.stage.controls.offsetHeight - 26, this.statusText());
+    }
+
+    // The overlay canvas's 2D context, cleared and scaled to the window's pixels
+    overlayContext() {
+        const {overlay} = this.stage;
+        const ctx = overlay.getContext('2d');
+        const ratio = this.window.devicePixelRatio;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.clearRect(0, 0, overlay.width, overlay.height);
+        return ctx;
+    }
+
+    // The status text - the detail level, the frame rate or paused, and the video's sound muted
+    statusText() {
+        const isVideo = this.page === 'video';
+        const isPlaying = isVideo ? this.player.playing : this.settings.autoRotate;
+        const {average} = this.perf;
+        const levelText = `Detail: ${qualityLevels[this.level].name}${this.quality === 'auto' ? ' (auto)' : ''}`;
+        let playText = '';
+        if (isVideo && !isPlaying) {
+            playText = ' · Paused';
+        } else if (average !== null && isPlaying) {
+            playText = ` · ${(1000 / average).toFixed(0)} fps`;
+        }
+        return `${levelText}${playText}${isVideo && !this.settings.sound ? ' · Muted' : ''}`;
+    }
+
+    // The page's control buttons - [text, onClick] arrays
+    controls() {
+        if (this.page === 'video') {
+            return [
+                ['Play / Pause', () => this.onPlay()],
+                ['Restart', () => this.onRestart()],
+                ['Previous chapter', () => this.onChapter(-1)],
+                ['Next chapter', () => this.onChapter(1)],
+                ['Mute', () => this.onToggle('sound')],
+                ['CC', () => this.onToggle('captions')],
+                ['Detail', () => this.onQuality()],
+                ...(this.isVRSupported ? [['Enter VR', () => this.onEnterVR()]] : [])
+            ];
+        }
+        return [
+            ['Rotate left', () => this.onRotate(-15, 0)],
+            ['Rotate right', () => this.onRotate(15, 0)],
+            ['Tilt up', () => this.onRotate(0, 10)],
+            ['Tilt down', () => this.onRotate(0, -10)],
+            ['Zoom in', () => this.onZoom(1.25)],
+            ['Zoom out', () => this.onZoom(0.8)],
+            ['Auto-rotate', () => this.onToggle('autoRotate')],
+            ['Drive', () => this.onToggle('drive')],
+            ['Labels', () => this.onToggle('labels')],
+            ['Reset view', () => this.onReset()],
+            ['Detail', () => this.onQuality()]
+        ];
+    }
+
+
+    //
+    // Handlers
+    //
+
+
+    /**
+     * Video play/pause handler - playing the finished video restarts it, and a waiting video starts
+     */
+    onPlay() {
+        if (this.player.waiting) {
+            this.output.start();
+        } else if (this.player.playing) {
+            this.player.pause();
+        } else {
+            this.player.play();
+        }
+        this.requestFrame();
+    }
+
+    /**
+     * Video restart handler
+     */
+    onRestart() {
+        this.player.seek(0);
+        this.player.play();
+        this.requestFrame();
+    }
+
+    /**
+     * Video chapter handler - previous (-1) or next (1)
+     *
+     * @param {number} direction - The direction
+     */
+    onChapter(direction) {
+        this.player.seek(filmChapterTime(this.player.time, direction));
+        this.requestFrame();
+    }
+
+    /**
+     * Storyboard still click handler - play the film from a time
+     *
+     * @param {number} time - The film time, in seconds
+     */
+    onStoryboardPlay(time) {
+        this.window.sessionStorage.setItem(`${settingsKey}-video`, JSON.stringify({time, 'playing': true}));
+        this.window.location.hash = '#page=video';
+    }
+
+    /**
+     * Viewer camera rotate handler (degrees)
+     *
+     * @param {number} yawDelta - The yaw change
+     * @param {number} pitchDelta - The pitch change
+     */
+    onRotate(yawDelta, pitchDelta) {
+        this.viewer.yaw = (this.viewer.yaw + yawDelta) % 360;
+        this.viewer.pitch = Math.max(-80, Math.min(80, this.viewer.pitch + pitchDelta));
+        this.requestFrame();
+    }
+
+    /**
+     * Viewer camera zoom handler
+     *
+     * @param {number} factor - The zoom factor
+     */
+    onZoom(factor) {
+        this.viewer.zoom = Math.max(0.4, Math.min(4, this.viewer.zoom * factor));
+        this.requestFrame();
+    }
+
+    /**
+     * Viewer reset handler
+     */
+    onReset() {
+        this.viewer = {...playbackDefault.viewer};
+        this.requestFrame();
+    }
+
+    /**
+     * Setting toggle handler - the video's "sound" and "captions", and the viewer's "autoRotate", "drive", or "labels"
+     *
+     * @param {string} name - The setting's name
+     */
+    onToggle(name) {
+        this.settings[name] = !this.settings[name];
+        if (name === 'sound') {
+            this.player.setSound(this.settings.sound);
+        }
+        this.saveSettings();
+        this.requestFrame();
+    }
+
+    /**
+     * Detail handler - cycle through automatic and the fixed detail levels
+     */
+    onQuality() {
+        const index = (qualitySettings.indexOf(this.quality) + 1) % qualitySettings.length;
+        this.quality = qualitySettings[index];
+        if (index > 0) {
+            this.level = index - 1;
+        }
+        this.perf = perfNew();
+        this.saveSettings();
+        this.requestFrame();
+    }
+
+    /**
+     * Enter VR handler - watch the film in VR, from the director's camera
+     *
+     * @returns {Promise}
+     */
+    async onEnterVR() {
+        if (this.vr !== null) {
+            return;
+        }
+        const vrWidth = 1024;
+        const vrHeight = 512;
+        const vr = new VRSession({
+            'window': this.window,
+            'renderer': this.renderer,
+            'cuts': cinemaCuts(reel),
+            'frameFn': () => {
+                this.player.tick();
+                const frame = cinemaFrame(reel, this.player.time, filmVariables);
+                const panelFrame = {...frame, 'fade': 0, 'dialogue': this.settings.captions ? frame.dialogue : null};
+                const titles = panelFrame.titles.map(({style, text, opacity, progress}) => [
+                    text, Math.round(opacity * 20), style === 'roll' ? Math.round(progress * 2000) : 0
+                ]);
+                const key = JSON.stringify([titles, panelFrame.dialogue]);
+                return {
+                    frame,
+                    'scene': filmScene(frame, this.level),
+                    'panel': {key, 'imageFn': () => {
+                        const canvas = this.window.document.createElement('canvas');
+                        canvas.width = vrWidth;
+                        canvas.height = vrHeight;
+                        cinemaOverlay(canvas.getContext('2d'), panelFrame, vrWidth, vrHeight, {...overlayStyle, 'fade': false});
+                        return canvas;
+                    }}
+                };
+            },
+            'onSelect': () => this.onPlay(),
+            'onEnd': () => {
+                this.vr = null;
+                this.requestFrame();
+            }
+        });
+        this.vr = vr;
+        try {
+            await vr.start();
+        } catch {
+            this.vr = null;
+        }
+    }
+
+    /**
+     * Keyboard handler
+     *
+     * @param {KeyboardEvent} event - The event
+     */
+    onKeyDown(event) {
+        const handler = (this.page === 'video' ? videoKeys : viewerKeys)[event.key.toLowerCase()] ?? null;
+        if (handler !== null && this.stage !== null && !event.altKey && !event.ctrlKey && !event.metaKey) {
+            event.preventDefault();
+            handler(this);
+        }
+    }
+
+    // Pointer down handler - the start of a click or a drag
+    onPointerDown(event) {
+        const {clientX, clientY} = event;
+        this.pointer = {'lastX': clientX, 'lastY': clientY, 'startX': clientX, 'startY': clientY, 'isDrag': false};
+        this.stage.overlay.setPointerCapture(event.pointerId);
+    }
+
+    // Pointer move handler - a drag looks around the film, or turns the viewer's camera
+    onPointerMove(event) {
+        const {pointer} = this;
+        if (pointer === null) {
+            return;
+        }
+        const deltaX = event.clientX - pointer.lastX;
+        const deltaY = event.clientY - pointer.lastY;
+        pointer.lastX = event.clientX;
+        pointer.lastY = event.clientY;
+        pointer.isDrag ||= Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) > dragPixels;
+        if (pointer.isDrag) {
+            if (this.page === 'video') {
+                this.look.drag(deltaX, deltaY);
+            } else {
+                this.onRotate(-deltaX * 0.3, deltaY * 0.3);
+            }
+            this.requestFrame();
+        }
+    }
+
+    // Pointer up handler - the end of a drag lets the view ease back; a click on the video's timeline moves the film,
+    // and elsewhere plays or pauses it
+    onPointerUp(event) {
+        const {pointer} = this;
+        this.pointer = null;
+        this.look.release();
+        if (pointer !== null && !pointer.isDrag && this.page === 'video') {
+            const rect = this.stage.overlay.getBoundingClientRect();
+            const {width, height} = this.size();
+            const letterboxBottom = this.stage.controls.offsetHeight + 34;
+            const time = filmTimelineTime(event.clientX - rect.left, event.clientY - rect.top, width, height, letterboxBottom);
+            if (time !== null) {
+                this.player.seek(time);
+            } else {
+                this.onPlay();
+            }
+        }
+        this.requestFrame();
+    }
+
+    // Pointer cancel handler
+    onPointerCancel() {
+        this.pointer = null;
+        this.look.release();
+        this.requestFrame();
+    }
+}
+
+
+/**
+ * The keyboard shortcuts of the video page - key to handler, handler(app)
+ *
+ * @type {Object}
+ */
+export const videoKeys = {
+    ' ': (app) => app.onPlay(),
+    'arrowleft': (app) => app.onChapter(-1),
+    'arrowright': (app) => app.onChapter(1),
+    'r': (app) => app.onRestart(),
+    'm': (app) => app.onToggle('sound'),
+    'c': (app) => app.onToggle('captions'),
+    'q': (app) => app.onQuality()
+};
+
+
+/**
+ * The keyboard shortcuts of the viewer page - key to handler, handler(app)
+ *
+ * @type {Object}
+ */
+export const viewerKeys = {
+    'arrowleft': (app) => app.onRotate(-15, 0),
+    'arrowright': (app) => app.onRotate(15, 0),
+    'arrowup': (app) => app.onRotate(0, 10),
+    'arrowdown': (app) => app.onRotate(0, -10),
+    '+': (app) => app.onZoom(1.25),
+    '=': (app) => app.onZoom(1.25),
+    '-': (app) => app.onZoom(0.8),
+    '_': (app) => app.onZoom(0.8),
+    ' ': (app) => app.onToggle('autoRotate'),
+    'd': (app) => app.onToggle('drive'),
+    'l': (app) => app.onToggle('labels'),
+    'r': (app) => app.onReset(),
+    'q': (app) => app.onQuality()
+};
+
+
+// The header's height, in pixels
+const headerHeight = 44;
+
+
+/**
+ * The header's element model - the title and the page menu
+ *
+ * @param {string} page - The page's name
+ * @returns {Object}
+ */
+export function headerElements(page) {
+    return {'html': 'header', 'elem': [
+        {'html': 'b', 'elem': {'text': appTitle}},
+        appPages.map(({name, title}) => (
+            name === page ?
+                {'html': 'span', 'attr': {'class': 'current'}, 'elem': {'text': title}} :
+                {'html': 'a', 'attr': {'href': `#page=${name}`}, 'elem': {'text': title}}
+        ))
+    ]};
+}
+
+
+/**
+ * Draw a prompt in a box, in the middle of the frame
+ *
+ * @param {CanvasRenderingContext2D} ctx - The canvas's 2D context
+ * @param {string} prompt - The prompt
+ * @param {number} width - The frame's width
+ * @param {number} height - The frame's height
+ */
+export function drawPrompt(ctx, prompt, width, height) {
+    const boxWidth = 14 * prompt.length + 56;
+    ctx.fillStyle = 'rgba(8,14,34,0.85)';
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(Math.round((width - boxWidth) / 2), Math.round(height / 2 - 30), boxWidth, 60, 10);
+    ctx.fill();
+    ctx.stroke();
+    drawText(ctx, prompt, width / 2, height / 2 + 8, {'font': fontFamily, 'size': 24, 'fill': textColor, 'bold': true, 'align': 'center'});
+}
+
+
+/**
+ * Draw the viewer's heads-up display - the specifications panel, top-right on wide screens and top-left on narrow
+ * screens, and the status line and keyboard help above the controls
+ *
+ * @param {CanvasRenderingContext2D} ctx - The canvas's 2D context
+ * @param {boolean} drive - If true, the drive is running
+ * @param {number} width - The frame's width
+ * @param {number} bottom - The y of the status line
+ * @param {string} status - The status text
+ */
+export function viewerHud(ctx, drive, width, bottom, status) {
+    const specs = driveSpecs(accelG);
+    const rows = [
+        ['Rest mass', `${restMassTonnes} t`],
+        ['Inertial mass in bubble', `${specs.effectiveTonnes.toFixed(1)} t`],
+        ['Thrust at 1 g', `${(specs.thrust / 1000).toFixed(1)} kN`],
+        ['Exhaust beam power', `${(specs.power / 1e12).toFixed(2)} TW`],
+        ['Higgs bosons per second', formatScientific(specs.higgsRate)],
+        ['Drive', drive ? 'Running' : 'Off']
+    ];
+    const text = (value, textX, textY, size, fill, align, bold) => {
+        drawText(ctx, value, textX, textY, {'font': fontFamily, size, fill, bold, align});
+    };
+    const wide = width >= 760;
+    const panelWidth = Math.min(300, width - 36);
+    const panelX = wide ? width - panelWidth - 18 : 18;
+    ctx.fillStyle = panelFill;
+    ctx.strokeStyle = panelStroke;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(panelX, 18, panelWidth, 36 + 21 * rows.length, 8);
+    ctx.fill();
+    ctx.stroke();
+    text(shipName, panelX + 14, 42, 14, accentColor, 'start', true);
+    rows.forEach(([name, value], ixRow) => {
+        text(name, panelX + 14, 66 + 21 * ixRow, 13, textDim, 'start', false);
+        text(value, panelX + panelWidth - 14, 66 + 21 * ixRow, 13, textColor, 'end', true);
+    });
+    text(status, width - 18, bottom, 12, textDim, 'end', false);
+    if (wide) {
+        const keys = 'Keys: arrows rotate · +/- zoom · space auto-rotate · D drive · L labels · R reset · Q detail';
+        text(keys, 18, bottom, 12, textDim, 'start', false);
+    }
+}
+
