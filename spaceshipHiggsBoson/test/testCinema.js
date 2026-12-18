@@ -1276,6 +1276,26 @@ test('cinemaOverlay, empty', () => {
 });
 
 
+test('cinemaOverlay, without bars', () => {
+    // The heads-up display and the controls are over the picture - the bars aren't drawn, but the titles and the
+    // caption keep clear of them, and the main title is higher
+    const ctx = alphaContext();
+    const frame = {
+        'fade': 0,
+        'titles': [
+            {'style': 'chapter', 'chapter': 2, 'text': 'Construction', 'opacity': 1},
+            {'style': 'main', 'text': 'Spaceship', 'opacity': 1}
+        ],
+        'dialogue': {'speaker': 'Flight', 'text': 'Go.'}
+    };
+    cinemaOverlay(ctx, frame, 800, 300, {...overlayOptions, 'letterboxTop': 44, 'letterboxBottom': 70, 'bars': false, 'titleY': 0.3});
+    assert.deepEqual(ctx.calls.filter((call) => call[0] === 'fillText').map((call) => call.slice(1)), [
+        ['CHAPTER 2', 400, 100], ['Construction', 400, 140], ['SPACESHIP', 400, 90], ['>> FLIGHT: GO.', 400, 208], ['CC', 33, 198.5]
+    ]);
+    assertClose(ctx.calls.filter((call) => call[0] === 'fillRect'), [['fillRect', 294.4, 184, 211.2, 32]]);
+});
+
+
 test('cinemaOverlay, the film', () => {
     // Construction's first moment - fading in, with its chapter card and its first line
     const ctx = mockContext2D();

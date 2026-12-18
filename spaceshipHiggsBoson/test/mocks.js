@@ -404,6 +404,10 @@ export function mockXR() {
  *   them), and "flushFrames(now)" calls the queued callbacks
  * - performance.now() returns "now" (settable, 0)
  * - elements' setPointerCapture records its pointer ID in "pointerCaptures"
+ * - the page's layout - the stage's size (elements' clientWidth and clientHeight) is the window less the 44-pixel header,
+ *   or the whole window when it fills the screen or the window (its "full-window" class)
+ * - "ResizeObserver" observes elements (in each "resizeObservers" observer's "elements"), and "flushResizes()" calls the
+ *   observers of elements
  *
  * @param {string} hash - The URL's hash
  * @param {boolean} xr - If true, the navigator has a mock XR
@@ -446,6 +450,44 @@ export function windowNew(hash = '', xr = false) {
     window.pointerCaptures = [];
     window.HTMLElement.prototype.setPointerCapture = (pointerId) => {
         window.pointerCaptures.push(pointerId);
+    };
+
+    // The page's layout
+    Object.defineProperty(window.HTMLElement.prototype, 'clientWidth', {
+        get() {
+            return window.innerWidth;
+        }
+    });
+    Object.defineProperty(window.HTMLElement.prototype, 'clientHeight', {
+        get() {
+            const isFull = this.classList.contains('full-window') || window.document.fullscreenElement === this;
+            return window.innerHeight - (isFull ? 0 : 44);
+        }
+    });
+
+    // Resize observers
+    window.resizeObservers = [];
+    window.ResizeObserver = class ResizeObserver {
+        constructor(callback) {
+            this.callback = callback;
+            this.elements = [];
+            window.resizeObservers.push(this);
+        }
+
+        observe(element) {
+            this.elements.push(element);
+        }
+
+        disconnect() {
+            this.elements = [];
+        }
+    };
+    window.flushResizes = () => {
+        for (const observer of window.resizeObservers) {
+            if (observer.elements.length !== 0) {
+                observer.callback(observer.elements.map((target) => ({target})));
+            }
+        }
     };
     return window;
 }

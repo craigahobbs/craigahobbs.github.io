@@ -39,11 +39,10 @@
 import {
     accelG, alphaCentauriLy, earthRadiusKm, mission, missionState, orbitAltitudeKm, roundTrip, shipName, surveyMonths
 } from './physics.js';
-import {accentColor, fontFamily, textColor, textDim} from './style.js';
 import {
     cameraToWorld, sceneAddGlow, sceneAddLabel, sceneAddMesh, sceneAddPath, sceneAddPoint, sceneAddSun, sceneNew
 } from './scene.js';
-import {cinemaCast, cinemaMusic, cinemaReel, cinemaSceneIndex, drawText} from './cinema.js';
+import {cinemaCast, cinemaMusic, cinemaReel, cinemaSceneIndex} from './cinema.js';
 import {
     deg, facingMatrix, matApply, matMul, matRotX, matRotY, matRotZ, matScale, vecAdd, vecLength, vecNormalize, vecScale,
     vecSub
@@ -1469,30 +1468,18 @@ export function filmTelemetry(frame) {
 }
 
 
-/** The film's top letterbox bar's height, in pixels */
+/** The film's heads-up display's height - the top letterbox bar's - in pixels */
 export const filmLetterboxTop = 44;
 
 
 /**
- * Draw the film's heads-up display on a 2D canvas - the scene and status in the top bar, and the telemetry between
- * them
+ * The film's heads-up display's text - the chapter, and the telemetry (empty when there's none)
  *
- * @param {CanvasRenderingContext2D} ctx - The canvas's 2D context
  * @param {module:lib/cinema~Frame} frame - The frame
- * @param {number} width - The frame's width
- * @param {string} status - The player's status text
+ * @returns {Object} The "chapter" and "telemetry" text
  */
-export function filmHud(ctx, frame, width, status) {
-    const sceneCount = reel.scenes.length;
-    const text = (value, textX, textY, size, fill, align, bold) => {
-        drawText(ctx, value, textX, textY, {'font': fontFamily, size, fill, bold, align});
-    };
-    text(`${frame.sceneIndex + 1} / ${sceneCount} · ${frame.sceneTitle}`, 18, 28, 13, accentColor, 'start', true);
-    text(status, width - 18, 28, 12, textDim, 'end', false);
-    const telemetry = filmTelemetry(frame);
-    if (width >= 760 && telemetry !== '') {
-        text(telemetry, width / 2, 28, 13, textColor, 'center', true);
-    }
+export function filmHud(frame) {
+    return {'chapter': `${frame.sceneIndex + 1} / ${reel.scenes.length} · ${frame.sceneTitle}`, 'telemetry': filmTelemetry(frame)};
 }
 
 

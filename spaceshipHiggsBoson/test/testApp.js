@@ -88,6 +88,13 @@ function overlayTexts(app) {
 }
 
 
+// The texts of the video's heads-up display - its chapter, telemetry, and status
+function hudTexts(app) {
+    const {chapter, telemetry, status} = app.stage.ui;
+    return [chapter.textContent, telemetry.textContent, status.textContent];
+}
+
+
 // The texts of the page's control buttons
 function buttonTexts(window) {
     return [...window.document.querySelectorAll('.controls button')].map((element) => element.textContent);
@@ -371,21 +378,6 @@ test('App.main, VR unsupported', async () => {
 });
 
 
-test('App.main, fullscreenchange', async () => {
-    const window = windowNew('#page=video&quality=low');
-    window.sessionStorage.setItem(videoKey, JSON.stringify({'time': 0, 'playing': false}));
-    fullscreenMock(window);
-    const app = await appMain(window);
-    window.flushFrames(1000);
-
-    // The page fills the screen - it's resized and drawn
-    window.document.fullscreenElement = app.stage.element;
-    window.document.dispatchEvent(new window.Event('fullscreenchange'));
-    assert.equal(app.stage.canvas.height, 768);
-    assert.equal(window.frameCallbacks.size, 1);
-});
-
-
 test('App.main, hashchange', async () => {
     const window = windowNew('#page=video&quality=low');
     const app = await appMain(window);
@@ -414,8 +406,9 @@ test('App.render, video page', async () => {
     // The page fills the window, which doesn't scroll
     assert.equal(document.documentElement.className, 'stage-page');
 
-    // The stage - the WebGL canvas, the overlay canvas, the end card's replay button, and the controls
-    const [canvas, overlay, replay, controls] = document.querySelector('#page > .stage').children;
+    // The stage - the WebGL canvas, the overlay canvas, the heads-up display, the end card's replay button, and the
+    // controls - sized to the stage, and observed
+    const [canvas, overlay, hud, replay, controls] = document.querySelector('#page > .stage').children;
     assert.equal(app.stage.canvas, canvas);
     assert.equal(app.stage.overlay, overlay);
     assert.equal(app.stage.controls, controls);
@@ -426,12 +419,13 @@ test('App.render, video page', async () => {
     for (const element of [canvas, overlay]) {
         assert.equal(element.width, 1024);
         assert.equal(element.height, 724);
-        assert.equal(element.style.width, '1024px');
-        assert.equal(element.style.height, '724px');
     }
     assert.equal(controls.className, 'controls controls-video');
     assert.equal(app.stage.element, document.querySelector('#page > .stage'));
     assert.equal(app.stage.element.className, 'stage');
+    assert.deepEqual(app.resizeObserver.elements, [app.stage.element]);
+    assert.equal(hud.className, 'hud');
+    assert.deepEqual([...hud.children].map((span) => span.className), ['chapter', 'telemetry', 'status']);
     assert.equal(replay.className, 'replay');
     assert.equal(replay.hidden, true);
     assert.equal(replay.textContent, 'Watch again');
@@ -440,9 +434,11 @@ test('App.render, video page', async () => {
     // The timeline, with a mark at each chapter, and the control bar - its buttons labeled, with their keys
     const {ui} = app.stage;
     assert.deepEqual(Object.keys(ui), [
-        'timeline', 'played', 'thumb', 'tip', 'play', 'sound', 'volume', 'time', 'captions', 'quality', 'fullscreen', 'replay'
+        'timeline', 'played', 'thumb', 'tip', 'play', 'sound', 'volume', 'time', 'captions', 'quality', 'fullscreen', 'replay',
+        'chapter', 'telemetry', 'status'
     ]);
     assert.equal(ui.replay, replay);
+    assert.equal(ui.chapter, hud.children[0]);
     assert.deepEqual(
         ['role', 'tabindex', 'aria-label', 'aria-valuemin', 'aria-valuemax'].map((name) => ui.timeline.getAttribute(name)),
         ['slider', '0', 'Film position', '0', '380']
@@ -662,47 +658,44 @@ test('App.resize', async () => {
     window.flushFrames(1000);
     assert.equal(window.frameCallbacks.size, 0);
 
-    // The canvases are sized to the window, less the header, in the screen's pixels - and the page is drawn
+    // The stage's layout changes - its canvases are sized to it (the window, less the header), in the screen's pixels,
+    // and the page is drawn
     window.innerWidth = 800;
     window.innerHeight = 644;
     window.devicePixelRatio = 2;
-    window.dispatchEvent(new window.Event('resize'));
+    window.flushResizes();
     for (const canvas of [app.stage.canvas, app.stage.overlay]) {
         assert.equal(canvas.width, 1600);
         assert.equal(canvas.height, 1200);
-        assert.equal(canvas.style.width, '800px');
-        assert.equal(canvas.style.height, '600px');
     }
+    assert.deepEqual([app.stage.width, app.stage.height, app.stage.ratio, app.stage.compact], [800, 600, 2, false]);
+    assert.equal(app.stage.element.className, 'stage');
     assert.equal(window.frameCallbacks.size, 1);
 
-    // A phone's window in landscape - the page fits it
+    // A phone's window in landscape - the stage is compact
     window.innerWidth = 844;
     window.innerHeight = 340;
-    window.dispatchEvent(new window.Event('resize'));
-    assert.equal(app.stage.overlay.style.height, '296px');
+    window.devicePixelRatio = 3;
+    window.flushResizes();
+    assert.deepEqual([app.stage.width, app.stage.height, app.stage.compact], [844, 296, true]);
+    assert.deepEqual([app.stage.canvas.width, app.stage.canvas.height], [2532, 888]);
+    assert.equal(app.stage.element.className, 'stage compact');
 
-    // The page is at least 320 x 180
-    window.innerWidth = 200;
-    window.innerHeight = 200;
-    window.dispatchEvent(new window.Event('resize'));
-    assert.equal(app.stage.canvas.width, 640);
-    assert.equal(app.stage.canvas.height, 360);
-    assert.equal(app.stage.overlay.style.width, '320px');
-    assert.equal(app.stage.overlay.style.height, '180px');
-    assert.equal(window.frameCallbacks.size, 1);
-
-    // In full screen, the page fills the screen
-    window.innerWidth = 800;
-    window.innerHeight = 600;
+    // In full screen, the stage fills the screen
     window.document.fullscreenElement = app.stage.element;
-    window.dispatchEvent(new window.Event('resize'));
-    assert.equal(app.stage.overlay.style.height, '600px');
+    window.flushResizes();
+    assert.deepEqual([app.stage.width, app.stage.height, app.stage.compact], [844, 340, true]);
     window.document.fullscreenElement = null;
 
-    // Pages without a stage aren't drawn
+    // A stage without a size is a pixel
+    window.innerWidth = 0;
+    window.innerHeight = 0;
+    window.flushResizes();
+    assert.deepEqual([app.stage.width, app.stage.height, app.stage.canvas.width, app.stage.canvas.height], [1, 1, 3, 3]);
+
+    // Pages without a stage aren't observed
     await navigate(window, '#page=bogus');
-    window.dispatchEvent(new window.Event('resize'));
-    assert.equal(window.frameCallbacks.size, 0);
+    assert.deepEqual(app.resizeObserver.elements, []);
 });
 
 
@@ -711,7 +704,8 @@ test('App.onFrame, video page', async () => {
     const app = await appMain(window);
     window.flushFrames(1000);
     assert.equal(app.lastFrame, 1000);
-    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Low']);
+    assert.deepEqual(overlayTexts(app), []);
+    assert.deepEqual(hudTexts(app), ['1 / 11 · Title', '', 'Detail: Low']);
     assert.equal(window.frameCallbacks.size, 1);
 
     // The playing film follows the audio clock, and is saved each second - the fixed detail level's frame rate is
@@ -720,7 +714,8 @@ test('App.onFrame, video page', async () => {
     window.flushFrames(1500);
     assert.equal(app.player.time, 5);
     assert.equal(app.lastFrame, 1500);
-    assert.deepEqual(overlayTexts(app), [...titleTexts, '1 / 11 · Title', 'Detail: Low · 2 fps']);
+    assert.deepEqual(overlayTexts(app), titleTexts);
+    assert.deepEqual(hudTexts(app), ['1 / 11 · Title', '', 'Detail: Low · 2 fps']);
     assert.deepEqual(JSON.parse(window.sessionStorage.getItem(videoKey)), {'time': 5, 'playing': true});
     assert.equal(window.frameCallbacks.size, 1);
     app.output.context.currentTime = 5.5;
@@ -744,7 +739,7 @@ test('App.onFrame, video muted', async () => {
     window.now = 1000;
     window.flushFrames(1000);
     assert.equal(app.player.time, 0);
-    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Low · Muted']);
+    assert.deepEqual(hudTexts(app), ['1 / 11 · Title', '', 'Detail: Low · Muted']);
     window.now = 6000;
     window.flushFrames(6000);
     assert.equal(app.player.time, 5);
@@ -761,7 +756,8 @@ test('App.onFrame, video paused', async () => {
     // A paused video is drawn once
     window.flushFrames(1000);
     assert.equal(app.lastFrame, null);
-    assert.deepEqual(overlayTexts(app), [...titleTexts, '1 / 11 · Title', 'Detail: Low · Paused']);
+    assert.deepEqual(overlayTexts(app), titleTexts);
+    assert.deepEqual(hudTexts(app), ['1 / 11 · Title', '', 'Detail: Low · Paused']);
     assert.equal(window.frameCallbacks.size, 0);
 });
 
@@ -776,11 +772,11 @@ test('App.onFrame, detail adaptation', async () => {
 
     // The first frame has no frame rate
     window.flushFrames(1000);
-    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Medium (auto)']);
+    assert.deepEqual(hudTexts(app), ['1 / 11 · Title', '', 'Detail: Medium (auto)']);
 
     // The frame rate is measured
     window.flushFrames(1050);
-    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Medium (auto) · 20 fps']);
+    assert.deepEqual(hudTexts(app), ['1 / 11 · Title', '', 'Detail: Medium (auto) · 20 fps']);
 
     // A run of slow frames drops the detail level
     for (let now = 1100; now < 2500; now += 50) {
@@ -792,7 +788,7 @@ test('App.onFrame, detail adaptation', async () => {
     window.flushFrames(2500);
     assert.equal(app.level, 0);
     assert.deepEqual(app.perf, perfNew(200));
-    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Low (auto)']);
+    assert.deepEqual(hudTexts(app), ['1 / 11 · Title', '', 'Detail: Low (auto)']);
 });
 
 
@@ -874,7 +870,37 @@ test('App.drawVideo', async () => {
     // The overlay - the titles (no captions), the heads-up display, and the status
     const ctx = app.stage.overlay.getContext('2d');
     assert.deepEqual(ctx.calls.slice(0, 2), [['setTransform', 2, 0, 0, 2, 0, 0], ['clearRect', 0, 0, 2048, 1448]]);
-    assert.deepEqual(overlayTexts(app), [...titleTexts, '1 / 11 · Title', 'Detail: Low · Paused']);
+    assert.deepEqual(overlayTexts(app), titleTexts);
+    assert.deepEqual(hudTexts(app), ['1 / 11 · Title', '', 'Detail: Low · Paused']);
+});
+
+
+test('App.drawVideo, compact', async () => {
+    const window = windowNew('#page=video&quality=low');
+    window.innerWidth = 844;
+    window.innerHeight = 340;
+    window.localStorage.setItem(settingsKey, JSON.stringify({'captions': true}));
+    window.sessionStorage.setItem(videoKey, JSON.stringify({'time': 5, 'playing': false}));
+    const app = await appMain(window);
+    window.flushFrames(1000);
+    const ctx = app.stage.overlay.getContext('2d');
+    const frameCalls = (name) => {
+        const frameStart = ctx.calls.findLastIndex((call) => call[0] === 'clearRect');
+        return ctx.calls.slice(frameStart).filter((call) => call[0] === name);
+    };
+
+    // A phone in landscape - the picture fills the stage, without the letterbox's bars, and the main title is higher
+    assert.equal(app.stage.element.className, 'stage compact');
+    const [mainTitle] = frameCalls('fillText');
+    assert.deepEqual(mainTitle.slice(1), ['SPACESHIP HIGGS-BOSON', 422, Math.round(296 * 0.3)]);
+    const [captionBox] = frameCalls('fillRect');
+
+    // While the film plays and its controls are hidden, the captions fall to the picture's bottom
+    app.onPlay();
+    window.now = 1000 + 3000 + 300 + 1;
+    window.flushFrames(window.now);
+    assert.equal(app.stage.element.classList.contains('idle'), true);
+    assert.equal(frameCalls('fillRect')[0][2], captionBox[2] + 6);
 });
 
 
@@ -887,7 +913,7 @@ test('App.drawVideo, captions', async () => {
     const texts = overlayTexts(app);
     assert.deepEqual(texts.slice(0, 3), titleTexts);
     assert.match(texts[3], /^>> NARRATOR: EVERY HUMAN /);
-    assert.deepEqual(texts.slice(-3), ['CC', '1 / 11 · Title', 'Detail: Low · Paused']);
+    assert.equal(texts.at(-1), 'CC');
 });
 
 
@@ -899,7 +925,8 @@ test('App.drawVideo, waiting', async () => {
     app.output.context.state = 'suspended';
     assert.equal(app.player.waiting, true);
     window.flushFrames(1000);
-    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Low', 'Click to play']);
+    assert.deepEqual(overlayTexts(app), ['Click to play']);
+    assert.deepEqual(hudTexts(app), ['1 / 11 · Title', '', 'Detail: Low']);
 
     // A click starts the sound, and the video plays
     overlayClick(app, 512, 300);
@@ -907,7 +934,7 @@ test('App.drawVideo, waiting', async () => {
     assert.equal(app.player.waiting, false);
     assert.equal(app.player.playing, true);
     window.flushFrames(1100);
-    assert.deepEqual(overlayTexts(app), ['1 / 11 · Title', 'Detail: Low · 10 fps']);
+    assert.deepEqual(hudTexts(app), ['1 / 11 · Title', '', 'Detail: Low · 10 fps']);
 });
 
 
@@ -1124,7 +1151,7 @@ test('App.onFullscreen', async () => {
     assert.equal(document.fullscreenElement, undefined);
     assert.equal(app.fullWindow, true);
     assert.equal(app.stage.element.className, 'stage full-window');
-    assert.equal(app.stage.overlay.style.height, '768px');
+    assert.equal(app.stage.height, 768);
     window.flushFrames(1500);
     assert.equal(app.stage.ui.fullscreen.getAttribute('data-icon'), 'exitFullscreen');
 
@@ -1141,7 +1168,7 @@ test('App.onFullscreen', async () => {
     app.onFullscreen();
     assert.equal(app.fullWindow, false);
     assert.equal(app.stage.element.className, 'stage');
-    assert.equal(app.stage.overlay.style.height, '724px');
+    assert.equal(app.stage.height, 724);
 
     // The stage fills the screen, and leaves it
     fullscreenMock(window);
@@ -1513,7 +1540,8 @@ test('App.onEnterVR', async () => {
     assert.equal(app.vr, null);
     assert.equal(window.frameCallbacks.size, 1);
     window.flushFrames(3000);
-    assert.deepEqual(overlayTexts(app).slice(-2), ['1 / 11 · Title', 'Detail: Low · Paused']);
+    assert.deepEqual(overlayTexts(app).slice(0, 3), titleTexts);
+    assert.deepEqual(hudTexts(app), ['1 / 11 · Title', '', 'Detail: Low · Paused']);
 });
 
 
@@ -1647,9 +1675,13 @@ test('viewerKeys', async () => {
 test('App.onPointerDown', async () => {
     const window = windowNew('#page=video&quality=low');
     const app = await appMain(window);
+    window.now = 5000;
     pointerEvent(app, 'pointerdown', 100, 200);
-    assert.deepEqual(app.pointer, {'lastX': 100, 'lastY': 200, 'startX': 100, 'startY': 200, 'isDrag': false});
+    assert.deepEqual(app.pointer, {'lastX': 100, 'lastY': 200, 'startX': 100, 'startY': 200, 'isDrag': false, 'wasIdle': true});
     assert.deepEqual(window.pointerCaptures, [7]);
+
+    // The pointer shows the video's controls
+    assert.equal(app.lastActivity, 5000);
 });
 
 
@@ -1666,13 +1698,13 @@ test('App.onPointerMove', async () => {
     // A small move isn't a drag
     pointerEvent(app, 'pointerdown', 100, 100);
     pointerEvent(app, 'pointermove', 103, 100);
-    assert.deepEqual(app.pointer, {'lastX': 103, 'lastY': 100, 'startX': 100, 'startY': 100, 'isDrag': false});
+    assert.deepEqual(app.pointer, {'lastX': 103, 'lastY': 100, 'startX': 100, 'startY': 100, 'isDrag': false, 'wasIdle': false});
     assert.equal(app.look.yaw, 0);
     assert.equal(window.frameCallbacks.size, 0);
 
     // A farther move is a drag - it looks around the film
     pointerEvent(app, 'pointermove', 107, 104);
-    assert.deepEqual(app.pointer, {'lastX': 107, 'lastY': 104, 'startX': 100, 'startY': 100, 'isDrag': true});
+    assert.deepEqual(app.pointer, {'lastX': 107, 'lastY': 104, 'startX': 100, 'startY': 100, 'isDrag': true, 'wasIdle': false});
     assert.equal(app.look.yaw, -0.02);
     assert.equal(app.look.pitch, 0.02);
     assert.equal(app.look.dragging, true);
@@ -1724,6 +1756,14 @@ test('App.onPointerUp', async () => {
     // A pointer up without a pointer down is ignored
     pointerEvent(app, 'pointerup', 512, 300);
     assert.equal(app.player.playing, true);
+
+    // A tap while the controls are hidden only shows them
+    window.now = 10000;
+    overlayClick(app, 512, 300);
+    assert.equal(app.player.playing, true);
+    assert.equal(app.lastActivity, 10000);
+    overlayClick(app, 512, 300);
+    assert.equal(app.player.playing, false);
 });
 
 

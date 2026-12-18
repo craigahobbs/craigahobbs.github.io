@@ -42,7 +42,8 @@ The application specification is `SPEC.md`.
 - `lib/style.js` - the shared colors and fonts
 
 Each module's unit tests are in `test/test<Module>.js`. The shared mocks are in `test/mocks.js`: WebGL, the 2D
-canvas, Web Audio, Worker, WebXR, and a jsdom window with all of them installed.
+canvas, Web Audio, Worker, WebXR, and a jsdom window with all of them installed, and the stage's layout and
+`ResizeObserver`.
 
 ## Publishing
 
@@ -86,13 +87,19 @@ is media - the audio output sets the audio session's type to "playback" - so a p
 
 ## Player controls
 
-The video's controls are HTML over the canvas: the timeline (a slider - drag it to scrub, and hover it for the time and
-the chapter), and the control bar's icon buttons (their tooltips name their keys), volume, time, and detail menu. They
-show the player's state each frame (`App.updateControls`), and they fade while the film plays and the user is idle. The
+The video's heads-up display (the chapter, the telemetry, and the status) and controls are HTML over the canvas: the
+timeline (a slider - drag it to scrub, and hover it for the time and the chapter), and the control bar's icon buttons
+(their tooltips name their keys), volume, time, and detail menu. They show the player's state each frame
+(`App.updateControls`), and the controls fade while the film plays and the user is idle (a tap while they're hidden only
+shows them). The
 keys follow video players': space or K plays, the arrows and J/L seek, the digits jump, P/N change chapters, the up and
 down arrows set the volume, and F is full screen. At the film's end, a "Watch again" button shows over the end card.
 
-The video and viewer pages fill the window, which doesn't scroll (the `stage-page` class on the document element).
+The video and viewer pages fill the window, which doesn't scroll (the `stage-page` class on the document element). The
+stage's size is the one its CSS layout gives it - the app measures it (a `ResizeObserver`), and never computes it from
+the window, because a phone's browser toolbars make the window's size and the layout's differ. A stage shorter than 500
+pixels (a phone in landscape) is compact (its `compact` class): the picture fills it, without the letterbox's bars, and
+the heads-up display and the controls are over the picture with scrims, and fade together.
 Where the browser has no Fullscreen API (an iPhone's), full screen is a "full window" (the stage's `full-window` class,
 and Escape leaves it). `manifest.webmanifest` and the Apple web-app meta tags let the site be added to the Home Screen
 as a full-screen app.

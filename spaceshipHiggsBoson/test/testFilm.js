@@ -2,7 +2,6 @@
 // https://github.com/craigahobbs/craigahobbs.github.io/blob/main/LICENSE
 
 import {accelG, alphaCentauriLy, earthRadiusKm, mission, orbitAltitudeKm, shipName} from '../lib/physics.js';
-import {accentColor, fontFamily, textColor, textDim} from '../lib/style.js';
 import {cameraToWorld, projectPoint, spherePoint} from '../lib/scene.js';
 import {
     deg, facingMatrix, matApply, matMul, matRotX, matRotY, matRotZ, matScale, vecAdd, vecDot, vecLength, vecNormalize, vecScale,
@@ -16,7 +15,6 @@ import {giantStorm, landField, smoothstep, surface} from '../lib/surfaces.js';
 import {meshes, stars} from '../lib/models.js';
 import {strict as assert} from 'node:assert';
 import {cinemaFrame} from '../lib/cinema.js';
-import {mockContext2D} from './mocks.js';
 import {soundEffects} from '../lib/audio.js';
 import test from 'node:test';
 
@@ -819,38 +817,13 @@ test('filmLetterboxTop', () => {
 });
 
 
-// Draw the film's heads-up display - the text it draws
-function drawHud(time, width, status) {
-    const ctx = mockContext2D();
-    filmHud(ctx, frameAt(time), width, status);
-    return ctx;
-}
-
-
 test('filmHud', () => {
-    const ctx = drawHud(100, 1000, 'Playing');
+    // The chapter, and the telemetry
+    assert.deepEqual(filmHud(frameAt(100)), {'chapter': '4 / 11 · Outbound', 'telemetry': filmTelemetry(frameAt(100))});
+    assert.notEqual(filmHud(frameAt(100)).telemetry, '');
 
-    // The scene and status in the top bar, and the telemetry between them
-    assert.deepEqual(ctx.fills, [
-        ['4 / 11 · Outbound', accentColor, `bold 13px ${fontFamily}`, 'start'],
-        ['Playing', textDim, `12px ${fontFamily}`, 'end'],
-        [filmTelemetry(frameAt(100)), textColor, `bold 13px ${fontFamily}`, 'center']
-    ]);
-    assert.deepEqual(ctx.calls.filter((call) => call[0] === 'fillText').map((call) => call.slice(2)), [[18, 28], [982, 28], [500, 28]]);
-});
-
-
-test('filmHud, narrow', () => {
-    // There's no room for the telemetry
-    const ctx = drawHud(100, 700, 'Paused');
-    assert.deepEqual(ctx.fills.map((fill) => fill[0]), ['4 / 11 · Outbound', 'Paused']);
-});
-
-
-test('filmHud, no telemetry', () => {
     // The title has no telemetry
-    const ctx = drawHud(0, 1000, 'Playing');
-    assert.deepEqual(ctx.fills.map((fill) => fill[0]), ['1 / 11 · Title', 'Playing']);
+    assert.deepEqual(filmHud(frameAt(0)), {'chapter': '1 / 11 · Title', 'telemetry': ''});
 });
 
 

@@ -1081,8 +1081,10 @@ export function cinemaFill(text, frame, variablesFn) {
  * @param {module:lib/cinema~Frame} frame - The frame
  * @param {number} width - The frame's width
  * @param {number} height - The frame's height
- * @param {Object} options - The "letterboxTop" and "letterboxBottom" (pixels), "fade" (if false, the fade isn't
- *     drawn), and the "fontFamily", "textColor", "accentColor", and "dimColor"
+ * @param {Object} options - The "letterboxTop" and "letterboxBottom" (pixels), "bars" (if false, the letterbox's bars
+ *     aren't drawn - the titles and captions keep clear of them, as of a heads-up display and controls over the picture),
+ *     "fade" (if false, the fade isn't drawn), "titleY" (the main title's height, a fraction of the frame's - default
+ *     0.38), and the "fontFamily", "textColor", "accentColor", and "dimColor"
  */
 export function cinemaOverlay(ctx, frame, width, height, options) {
     const barTop = options.letterboxTop ?? 0;
@@ -1097,11 +1099,13 @@ export function cinemaOverlay(ctx, frame, width, height, options) {
         ctx.fillRect(0, 0, width, height);
         ctx.globalAlpha = 1;
     }
-    if (barTop > 0) {
-        ctx.fillRect(0, 0, width, barTop);
-    }
-    if (barBottom > 0) {
-        ctx.fillRect(0, height - barBottom, width, barBottom);
+    if (options.bars ?? true) {
+        if (barTop > 0) {
+            ctx.fillRect(0, 0, width, barTop);
+        }
+        if (barBottom > 0) {
+            ctx.fillRect(0, height - barBottom, width, barBottom);
+        }
     }
 
     // The titles - chapter cards below the top bar, the main title, subtitle, and credit stacked mid-frame, the end
@@ -1109,7 +1113,7 @@ export function cinemaOverlay(ctx, frame, width, height, options) {
     const text = (value, textX, textY, size, fill, bold, align = 'center') => {
         drawText(ctx, value, textX, textY, {'font': fontFamily, size, fill, bold, align});
     };
-    const titleY = Math.round(height * 0.38);
+    const titleY = Math.round(height * (options.titleY ?? 0.38));
     for (const title of frame.titles) {
         ctx.globalAlpha = title.opacity;
         if (title.style === 'chapter') {

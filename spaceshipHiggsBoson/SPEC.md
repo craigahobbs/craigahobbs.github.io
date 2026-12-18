@@ -15,7 +15,9 @@ The application's pages:
   to scrub, with chapter marks and a tip of the time and chapter; play, chapter, mute, volume, captions, detail, VR,
   and full screen controls that show their state; the time; and the usual keys. They fade while the film plays. On a
   phone, the page fits the screen without scrolling, and full screen fills the browser's window where the browser has
-  no full screen (an iPhone) - and the site adds to the Home Screen as a full-screen app. Its sound plays on a phone in
+  no full screen (an iPhone) - and the site adds to the Home Screen as a full-screen app. On a short screen (a phone in
+  landscape), the picture fills the screen, and the heads-up display and the controls are over it and fade away
+  together - a tap shows them. Its sound plays on a phone in
   silent mode, as a video's does. The film's sound effects - the drive, the
   bubble's hum, the thrusters, the docking - are synthesized from a general sound-effect model that a film can use
   for any context (explosions, clatter, machines, weather). The ship is detailed, and tugs assemble it in orbit. Its

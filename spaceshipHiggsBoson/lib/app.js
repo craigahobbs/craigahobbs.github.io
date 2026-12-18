@@ -97,8 +97,17 @@ const waitingPrompt = 'Click to play';
 const dragPixels = 4;
 
 
-// The video's controls hide while it plays, when the pointer and the keys have been idle this long (milliseconds)
+// The video's controls hide while it plays, when the pointer and the keys have been idle this long, and they fade out
+// for this long (index.html's transitions) (milliseconds)
 const idleMs = 3000;
+const fadeMs = 300;
+
+
+// A stage shorter than this (pixels) is compact (a phone in landscape) - the picture fills it, and the heads-up display
+// and the controls are over the picture, and hide with the controls. Its main title is higher (as is the end card's
+// "Watch again" button, in index.html).
+const compactHeight = 500;
+const compactTitleY = 0.3;
 
 
 // The video's control bar's icons - each its label, and its SVG path in a 24 x 24 box
@@ -247,6 +256,7 @@ export class App {
         this.isVRSupported = false;
         this.look = new LookAround();
         this.viewer = {...playbackDefault.viewer};
+        this.resizeObserver = new window.ResizeObserver(() => this.resize());
 
         // The film's sound - the audio output, the voices, and the music
         const output = new Output(window);
@@ -275,20 +285,10 @@ export class App {
         const {window} = this;
         window.document.title = appTitle;
         window.addEventListener('hashchange', () => this.render());
-        window.addEventListener('resize', () => this.resize());
         window.addEventListener('keydown', (event) => this.onKeyDown(event));
         window.addEventListener('pagehide', () => this.save());
-        window.document.addEventListener('fullscreenchange', () => this.resize());
         this.isVRSupported = await vrSupported(window.navigator);
         this.render();
-    }
-
-    // The page's size - the window less the header, or the whole screen (or window) in full screen - at least 320 x 180,
-    // short enough to fit a phone's window in landscape
-    size() {
-        const {innerWidth, innerHeight} = this.window;
-        const header = this.isFullScreen() ? 0 : headerHeight;
-        return {'width': Math.max(320, innerWidth), 'height': Math.max(180, innerHeight - header)};
     }
 
     // Is the stage full screen - or, without the Fullscreen API, filling the window?
@@ -313,9 +313,9 @@ export class App {
         // The detail level - set by the URL or the settings, or detected
         const quality = (params.quality ?? this.settings.quality).toLowerCase();
         const level = qualitySettings.indexOf(quality) - 1;
-        const {width, height} = this.size();
+        const {innerWidth, innerHeight, devicePixelRatio} = window;
         this.quality = level >= 0 ? quality : 'auto';
-        this.level = level >= 0 ? level : qualityStart(width * height * window.devicePixelRatio ** 2);
+        this.level = level >= 0 ? level : qualityStart(innerWidth * innerHeight * devicePixelRatio ** 2);
         this.perf = perfNew();
 
         // The header, and the page - the video and viewer pages fill the window, which doesn't scroll
@@ -330,7 +330,7 @@ export class App {
             this.renderStage(pageElement);
         } else {
             this.stills ??= new Stills(window);
-            const documentWidth = Math.min(width, 1000) - 36;
+            const documentWidth = Math.min(innerWidth, 1000) - 36;
             let elements;
             if (this.page === 'storyboard') {
                 elements = storyboardPage(this.stills, documentWidth, (time) => this.onStoryboardPlay(time));
@@ -343,7 +343,8 @@ export class App {
         }
     }
 
-    // Render the video or viewer page's stage - the WebGL canvas, the overlay canvas, and the controls
+    // Render the video or viewer page's stage - the WebGL canvas, the overlay canvas, the video's heads-up display and
+    // end card's button, and the controls - sized to the stage the page's layout gives it
     renderStage(pageElement) {
         const {document} = this.window;
         const isVideo = this.page === 'video';
@@ -361,6 +362,11 @@ export class App {
         renderElements(controls, isVideo ? this.videoControls() : this.controls().map(([text, onClick]) => (
             {'html': 'button', 'attr': {'type': 'button'}, 'callback': {'click': onClick}, 'elem': {text}}
         )));
+        const hud = isVideo ? {'html': 'div', 'attr': {'class': 'hud'}, 'elem': [
+            {'html': 'span', 'attr': {'class': 'chapter'}},
+            {'html': 'span', 'attr': {'class': 'telemetry'}},
+            {'html': 'span', 'attr': {'class': 'status'}}
+        ]} : null;
         const replay = isVideo ? {
             'html': 'button', 'attr': {'type': 'button', 'class': 'replay', 'hidden': ''},
             'callback': {'click': () => this.onRestart()}, 'elem': [iconElements('replay'), {'text': 'Watch again'}]
@@ -368,14 +374,16 @@ export class App {
         renderElements(pageElement, {
             'html': 'div', 'attr': {'class': `stage${this.fullWindow ? ' full-window' : ''}`},
             'callback': {'pointermove': () => this.onActivity()},
-            'elem': [canvas, overlay, replay, controls]
+            'elem': [canvas, overlay, hud, replay, controls]
         });
         this.renderer = new Renderer(canvas.getContext('webgl', {'antialias': true}));
-        const ui = isVideo ? Object.fromEntries(
-            ['timeline', 'played', 'thumb', 'tip', 'play', 'sound', 'volume', 'time', 'captions', 'quality', 'fullscreen', 'replay']
-                .map((name) => [name, pageElement.querySelector(`.${name}`)])
-        ) : null;
-        this.stage = {'element': pageElement.firstChild, canvas, overlay, controls, ui};
+        const ui = isVideo ? Object.fromEntries([
+            'timeline', 'played', 'thumb', 'tip', 'play', 'sound', 'volume', 'time', 'captions', 'quality', 'fullscreen', 'replay',
+            'chapter', 'telemetry', 'status'
+        ].map((name) => [name, pageElement.querySelector(`.${name}`)])) : null;
+        const element = pageElement.firstChild;
+        this.stage = {element, canvas, overlay, controls, ui, 'width': 1, 'height': 1, 'ratio': 1, 'controlsHeight': 0, 'compact': false};
+        this.resizeObserver.observe(element);
         this.lastActivity = this.window.performance.now();
 
         // Restore the page's playback state
@@ -399,6 +407,7 @@ export class App {
             this.window.cancelAnimationFrame(this.frameRequest);
             this.frameRequest = null;
         }
+        this.resizeObserver.disconnect();
         this.stage = null;
         this.lastFrame = null;
         if (this.vr !== null) {
@@ -422,19 +431,22 @@ export class App {
         this.window.localStorage.setItem(settingsKey, JSON.stringify({...this.settings, 'quality': this.quality}));
     }
 
-    // Size the stage's canvases to the window, and draw
+    // Size the stage's canvases to the stage, in the screen's pixels, and draw - the stage's size is the one its layout
+    // gives it (the window less the header, or the screen or the window in full screen), measured, so that the canvases
+    // fill it whatever the browser's toolbars do
     resize() {
-        if (this.stage !== null) {
-            const {width, height} = this.size();
-            const ratio = this.window.devicePixelRatio;
-            for (const canvas of [this.stage.canvas, this.stage.overlay]) {
-                canvas.width = Math.round(width * ratio);
-                canvas.height = Math.round(height * ratio);
-                canvas.style.width = `${width}px`;
-                canvas.style.height = `${height}px`;
-            }
-            this.requestFrame();
+        const {stage} = this;
+        const width = Math.max(1, stage.element.clientWidth);
+        const height = Math.max(1, stage.element.clientHeight);
+        const ratio = this.window.devicePixelRatio;
+        const compact = height < compactHeight;
+        Object.assign(stage, {width, height, ratio, compact, 'controlsHeight': stage.controls.offsetHeight});
+        for (const canvas of [stage.canvas, stage.overlay]) {
+            canvas.width = Math.round(width * ratio);
+            canvas.height = Math.round(height * ratio);
         }
+        stage.element.classList.toggle('compact', compact);
+        this.requestFrame();
     }
 
     // Request an animation frame, to draw the page
@@ -480,10 +492,10 @@ export class App {
         }
     }
 
-    // Draw the video's frame - the film through the viewer's look, the cinematic overlay, and the heads-up display
+    // Draw the video's frame - the film through the viewer's look, and the cinematic overlay - and update its heads-up
+    // display and controls
     drawVideo() {
-        const {width, height} = this.size();
-        const ratio = this.window.devicePixelRatio;
+        const {width, height, ratio, compact, controlsHeight} = this.stage;
         const frame = cinemaFrame(reel, this.player.time, filmVariables);
         const scene = filmScene(frame, this.level);
         const camera = cameraTurn(frame.camera, this.look.yaw, this.look.pitch);
@@ -491,21 +503,29 @@ export class App {
             'eye': camera.eye, 'pixelScale': ratio, 'background': true, 'labels': false
         });
         const ctx = this.overlayContext();
-        const letterboxBottom = this.stage.controls.offsetHeight + 6;
         drawLabels(ctx, scene, camera, width, height);
+
+        // The letterbox's bars are behind the heads-up display and the controls - on a compact stage, the picture fills
+        // the stage, and the titles and captions keep clear of the heads-up display and the controls while they show
         const overlayFrame = this.settings.captions ? frame : {...frame, 'dialogue': null};
-        cinemaOverlay(ctx, overlayFrame, width, height, {...overlayStyle, 'letterboxTop': filmLetterboxTop, letterboxBottom});
-        filmHud(ctx, frame, width, this.statusText());
+        const letterboxBottom = compact && this.isIdle(fadeMs) ? 0 : controlsHeight + 6;
+        cinemaOverlay(ctx, overlayFrame, width, height, {
+            ...overlayStyle, 'letterboxTop': filmLetterboxTop, letterboxBottom, 'bars': !compact, 'titleY': compact ? compactTitleY : 0.38
+        });
         if (this.player.waiting) {
             drawPrompt(ctx, waitingPrompt, width, height);
         }
         this.updateControls(frame);
     }
 
-    // Update the video's controls to the film - the timeline, the time, and the controls' states - and hide them while
-    // the film plays and the user is idle
+    // Update the video's heads-up display and controls to the film - the chapter, the telemetry, and the status, the
+    // timeline, the time, and the controls' states - and hide the controls while the film plays and the user is idle
     updateControls(frame) {
         const {element, ui} = this.stage;
+        const {chapter, telemetry} = filmHud(frame);
+        textSet(ui.chapter, chapter);
+        textSet(ui.telemetry, telemetry);
+        textSet(ui.status, this.statusText());
         const {time, playing} = this.player;
         const percent = `${100 * time / reel.duration}%`;
         ui.played.style.width = percent;
@@ -532,15 +552,19 @@ export class App {
         ui.quality.value = this.quality;
         iconButtonSet(ui.fullscreen, this.isFullScreen() ? 'exitFullscreen' : 'fullscreen', 'F');
         ui.timeline.classList.toggle('scrubbing', this.scrub !== null);
-        const isIdle = playing && !this.player.waiting && this.pointer === null && this.scrub === null &&
-            this.window.performance.now() - this.lastActivity > idleMs;
-        element.classList.toggle('idle', isIdle);
+        element.classList.toggle('idle', this.isIdle(0));
+    }
+
+    // Is the video's user idle while it plays - the pointer is up, the film isn't waiting for its sound, and there's been
+    // no activity for a while (and the given milliseconds more)?
+    isIdle(delay) {
+        return this.player.playing && !this.player.waiting && this.pointer === null && this.scrub === null &&
+            this.window.performance.now() - this.lastActivity > idleMs + delay;
     }
 
     // Draw the viewer's frame - the ship, its specifications, and the status
     drawViewer() {
-        const {width, height} = this.size();
-        const ratio = this.window.devicePixelRatio;
+        const {width, height, ratio, controlsHeight} = this.stage;
         const {drive, labels} = this.settings;
         const scene = viewerScene({...this.viewer, 'time': this.window.performance.now() / 1000, drive, labels}, this.level);
         this.renderer.render(scene, [flatView(scene.camera, Math.round(width * ratio), Math.round(height * ratio))], {
@@ -548,14 +572,13 @@ export class App {
         });
         const ctx = this.overlayContext();
         drawLabels(ctx, scene, scene.camera, width, height);
-        viewerHud(ctx, this.settings.drive, width, height - this.stage.controls.offsetHeight - 26, this.statusText());
+        viewerHud(ctx, this.settings.drive, width, height - controlsHeight - 26, this.statusText());
     }
 
-    // The overlay canvas's 2D context, cleared and scaled to the window's pixels
+    // The overlay canvas's 2D context, cleared and scaled to the screen's pixels
     overlayContext() {
-        const {overlay} = this.stage;
+        const {overlay, ratio} = this.stage;
         const ctx = overlay.getContext('2d');
-        const ratio = this.window.devicePixelRatio;
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         ctx.clearRect(0, 0, overlay.width, overlay.height);
         return ctx;
@@ -954,11 +977,13 @@ export class App {
         }
     }
 
-    // Pointer down handler - the start of a click or a drag
+    // Pointer down handler - the start of a click or a drag, which shows the video's controls
     onPointerDown(event) {
         const {clientX, clientY} = event;
-        this.pointer = {'lastX': clientX, 'lastY': clientY, 'startX': clientX, 'startY': clientY, 'isDrag': false};
+        const wasIdle = this.isIdle(0);
+        this.pointer = {'lastX': clientX, 'lastY': clientY, 'startX': clientX, 'startY': clientY, 'isDrag': false, wasIdle};
         this.stage.overlay.setPointerCapture(event.pointerId);
+        this.onActivity();
     }
 
     // Pointer move handler - a drag looks around the film, or turns the viewer's camera
@@ -982,12 +1007,13 @@ export class App {
         }
     }
 
-    // Pointer up handler - the end of a drag lets the view ease back, and a click on the video plays or pauses it
+    // Pointer up handler - the end of a drag lets the view ease back, and a click on the video plays or pauses it (a tap
+    // while its controls are hidden only shows them)
     onPointerUp() {
         const {pointer} = this;
         this.pointer = null;
         this.look.release();
-        if (pointer !== null && !pointer.isDrag && this.page === 'video') {
+        if (pointer !== null && !pointer.isDrag && !pointer.wasIdle && this.page === 'video') {
             this.onPlay();
         }
         this.requestFrame();
@@ -1073,6 +1099,14 @@ function iconButton(name, icon, key, onClick) {
 }
 
 
+// Set an element's text, if it's changed
+function textSet(element, text) {
+    if (element.textContent !== text) {
+        element.textContent = text;
+    }
+}
+
+
 // Set a control bar icon button's icon and label, if it's changed
 function iconButtonSet(button, icon, key) {
     if (button.getAttribute('data-icon') !== icon) {
@@ -1084,9 +1118,6 @@ function iconButtonSet(button, icon, key) {
     }
 }
 
-
-// The header's height, in pixels
-const headerHeight = 44;
 
 
 /**
