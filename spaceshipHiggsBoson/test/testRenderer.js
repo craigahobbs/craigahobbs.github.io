@@ -676,6 +676,29 @@ test('Renderer.render, glow', () => {
 });
 
 
+test('Renderer.render, gradient stops', () => {
+    // A glow and a sun of a movie's own gradient stops - their texture is made on first use, and drawn again after
+    const stops = [[0, [255, 255, 255], 1], [1, [255, 40, 80], 0]];
+    const scene = sceneNew(camera, [0, 0, -1]);
+    sceneAddGlow(scene, [0, 0, -5], 3, stops, 1, 0.5);
+    sceneAddSun(scene, [0, 0, 1], 0.5, stops, [255, 204, 0], null);
+    const renderer = rendererNew();
+    const {gl} = renderer;
+    const textureCount = callsNamed(gl, 'createTexture').length;
+    renderer.render(scene, [flatView(camera, 640, 360)], {'eye': camera.eye, 'pixelScale': 1, 'background': false, 'labels': false});
+    renderer.render(scene, [flatView(camera, 640, 360)], {'eye': camera.eye, 'pixelScale': 1, 'background': false, 'labels': false});
+    assert.equal(callsNamed(gl, 'createTexture').length, textureCount + 1);
+    assert.deepEqual(callsNamed(gl, 'texImage2D').at(-1).slice(1), [
+        gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, gradientPixels(stops)
+    ]);
+
+    // The texture is bound when it's made, and for the glow and the sun in each render - the glow at half opacity
+    const texture = renderer.stopsTextures.get(stops);
+    assert.equal(callsNamed(gl, 'bindTexture').filter(([, , bound]) => bound === texture).length, 5);
+    assert.deepEqual(uniformValues(gl, 'uTint').slice(0, 3), [[[1, 1, 1, 1]], [[1, 0.8, 0, 1]], [[0.5, 0.5, 0.5, 0.5]]]);
+});
+
+
 test('Renderer.render, paths', () => {
     // A dashed path, and a soft path in front of the surface it lies on
     const scene = sceneNew(camera, [0, 0, -1]);

@@ -83,6 +83,10 @@ test('vecDirection', () => {
 
     // The same points are +x
     assert.deepEqual(vecDirection([2, 3, 4], [2, 3, 4]), [1, 0, 0]);
+
+    // So near that the way from one to the other is rounding error - none
+    assert.deepEqual(vecDirection([0, 30, 0], [0, 30 + 2 ** -47, 0]), [1, 0, 0]);
+    assert.deepEqual(vecDirection([0, 30, 0], [0, 30.000001, 0]), [0, 1, 0]);
 });
 
 

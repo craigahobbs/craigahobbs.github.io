@@ -2,9 +2,9 @@
 // https://github.com/craigahobbs/craigahobbs.github.io/blob/main/LICENSE
 
 import {
-    addUnique, cinemaBlockingAt, cinemaCameraAt, cinemaCast, cinemaChapterSeconds, cinemaCuts, cinemaEase, cinemaFadeOpacity,
-    cinemaFill, cinemaFrame, cinemaLines, cinemaMusic, cinemaMusicAt, cinemaOverlay, cinemaReel, cinemaSceneIndex, cinemaSounds,
-    cinemaStoryboard, cinemaTypes, cinemaWrapText, drawText
+    addUnique, cinemaBlockingAt, cinemaCameraAt, cinemaCast, cinemaChapterSeconds, cinemaChapterTime, cinemaCuts, cinemaEase,
+    cinemaFadeOpacity, cinemaFill, cinemaFrame, cinemaLines, cinemaMusic, cinemaMusicAt, cinemaOverlay, cinemaReel, cinemaSceneIndex,
+    cinemaSounds, cinemaStoryboard, cinemaTimeText, cinemaTypes, cinemaVoiceActorName, cinemaWrapText, drawText
 } from '../lib/cinema.js';
 import {filmCredits, filmModel, filmVariables, reel} from '../lib/film.js';
 import {strict as assert} from 'node:assert';
@@ -157,7 +157,9 @@ test('cinemaTypes', () => {
     assert.deepEqual(cinemaTypes.CinemaEffectWobbleTarget.enum.values.map((value) => value.name), ['volume', 'pitch', 'filter']);
     assert.deepEqual(cinemaTypes.CinemaMove.enum.values.map((value) => value.name), ['static', 'dolly', 'orbit', 'track']);
     assert.deepEqual(cinemaTypes.CinemaEase.enum.values.map((value) => value.name), ['linear', 'easeIn', 'easeOut', 'easeInOut']);
-    assert.deepEqual(cinemaTypes.CinemaTitleStyle.enum.values.map((value) => value.name), ['main', 'subtitle', 'credit', 'roll', 'time']);
+    assert.deepEqual(
+        cinemaTypes.CinemaTitleStyle.enum.values.map((value) => value.name), ['main', 'subtitle', 'credit', 'roll', 'time', 'lowerThird']
+    );
     assert.deepEqual(cinemaTypes.CinemaVector.typedef.attr, {'lenEq': 3});
 });
 
@@ -297,6 +299,46 @@ test('cinemaCuts', () => {
 });
 
 
+test('cinemaChapterTime', () => {
+    // Previous goes to the start of the scene
+    assert.equal(cinemaChapterTime(reel, 100, -1), 76);
+    assert.equal(cinemaChapterTime(reel, 78, -1), 76);
+
+    // Near the start of a scene, previous goes to the previous scene - but not before the first
+    assert.equal(cinemaChapterTime(reel, 77, -1), 54);
+    assert.equal(cinemaChapterTime(reel, 76, -1), 54);
+    assert.equal(cinemaChapterTime(reel, 1, -1), 0);
+
+    // Next goes to the next scene, or to the end
+    assert.equal(cinemaChapterTime(reel, 0, 1), 16);
+    assert.equal(cinemaChapterTime(reel, 100, 1), 120);
+    assert.equal(cinemaChapterTime(reel, 230, 1), 268);
+    assert.equal(cinemaChapterTime(reel, 360, 1), 380);
+});
+
+
+test('cinemaTimeText', () => {
+    assert.equal(cinemaTimeText(0), '0:00');
+    assert.equal(cinemaTimeText(9.99), '0:09');
+    assert.equal(cinemaTimeText(59.5), '0:59');
+    assert.equal(cinemaTimeText(60), '1:00');
+    assert.equal(cinemaTimeText(125), '2:05');
+    assert.equal(cinemaTimeText(reel.duration), '6:20');
+});
+
+
+test('cinemaVoiceActorName', () => {
+    assert.equal(cinemaVoiceActorName('male'), 'John');
+    assert.equal(cinemaVoiceActorName('female'), 'Mary');
+    assert.equal(cinemaVoiceActorName('robert'), 'Robert');
+});
+
+
+test('cinemaVoiceActorName, default voice', () => {
+    assert.equal(cinemaVoiceActorName(null), 'John');
+});
+
+
 test('cinemaLines', () => {
     // The test film's lines - each in its speaker's voice (if the film casts it), with the line's emotion, the voice's
     // emotion, or neutral, over the radio or not, and filled at the line's time
@@ -413,8 +455,8 @@ test('cinemaFrame', () => {
         'lighting': 'night',
         'camera': {'eye': [0, 0, -10], 'target': [0, 0, 0], 'lens': 1},
         'actors': {
-            'hero': {'position': [0.5, 0, 0], 'facing': [1, 0, 0], 'beats': {}, 'scale': 2, 'label': 'The Hero'},
-            'extra': {'position': [1, 2, 3], 'facing': [1, 0, 0], 'beats': {}, 'scale': 1, 'label': null}
+            'hero': {'position': [0.5, 0, 0], 'facing': [1, 0, 0], 'acceleration': [0, 0, 0], 'beats': {}, 'scale': 2, 'label': 'The Hero'},
+            'extra': {'position': [1, 2, 3], 'facing': [1, 0, 0], 'acceleration': [0, 0, 0], 'beats': {}, 'scale': 1, 'label': null}
         },
         'fade': 0.5,
         'titles': [
@@ -439,8 +481,9 @@ test('cinemaFrame', () => {
         'lighting': 'night',
         'camera': {'eye': [0, 0, -10], 'target': [0, 0, 0], 'lens': 1},
         'actors': {
-            'hero': {'position': [2, 0, 0], 'facing': [1, 0, 0], 'beats': {'wave': 1}, 'scale': 2, 'label': 'The Hero'},
-            'extra': {'position': [1, 2, 3], 'facing': [1, 0, 0], 'beats': {}, 'scale': 1, 'label': null}
+            'hero': {'position': [2, 0, 0], 'facing': [1, 0, 0], 'acceleration': [0, 0, 0],
+                'beats': {'wave': 1}, 'scale': 2, 'label': 'The Hero'},
+            'extra': {'position': [1, 2, 3], 'facing': [1, 0, 0], 'acceleration': [0, 0, 0], 'beats': {}, 'scale': 1, 'label': null}
         },
         'fade': 0,
         'titles': [
@@ -465,8 +508,9 @@ test('cinemaFrame', () => {
         'lighting': null,
         'camera': {'eye': [5, 0, -7.5], 'target': [5, 1, 0], 'lens': 1},
         'actors': {
-            'hero': {'position': [5, 0, 0], 'facing': [1, 0, 0], 'beats': {'wave': 4, 'jump': 0}, 'scale': 2, 'label': 'The Hero'},
-            'dog': {'position': [0, 0, 0], 'facing': [1, 0, 0], 'beats': {}, 'scale': 1, 'label': null}
+            'hero': {'position': [5, 0, 0], 'facing': [1, 0, 0], 'acceleration': [0, 0, 0],
+                'beats': {'wave': 4, 'jump': 0}, 'scale': 2, 'label': 'The Hero'},
+            'dog': {'position': [0, 0, 0], 'facing': [1, 0, 0], 'acceleration': [0, 0, 0], 'beats': {}, 'scale': 1, 'label': null}
         },
         'fade': 0,
         'titles': [{'style': 'subtitle', 'text': 'Held', 'opacity': 1, 'progress': 1}],
@@ -508,7 +552,7 @@ test('cinemaFrame', () => {
         'set': 'stage',
         'lighting': null,
         'camera': {'eye': [5 + 2 * Math.cos(angle), 1, -2 * Math.sin(angle)], 'target': [5, 0, 0], 'lens': 1},
-        'actors': {'hero': {'position': [5, 0, 0], 'facing': [1, 0, 0], 'beats': {}, 'scale': 1, 'label': null}},
+        'actors': {'hero': {'position': [5, 0, 0], 'facing': [1, 0, 0], 'acceleration': [0, 0, 0], 'beats': {}, 'scale': 1, 'label': null}},
         'fade': 0.75,
         'titles': [],
         'dialogue': {'speaker': 'Bob', 'text': 'Done.'}
@@ -597,7 +641,8 @@ test('cinemaFrame, the film', () => {
         'set': 'earthClose',
         'lighting': 'day',
         'camera': {'eye': [5.05078125, 6.3671875, 22.41796875], 'target': [-0.3671875, -0.68359375, 0], 'lens': 1},
-        'actors': {'ship': {'position': [0, 0, 0], 'facing': [1, 0, 0], 'beats': {'assemble': 3}, 'scale': 1, 'label': null}},
+        'actors': {'ship': {'position': [0, 0, 0], 'facing': [1, 0, 0], 'acceleration': [0, 0, 0],
+            'beats': {'assemble': 3}, 'scale': 1, 'label': null}},
         'fade': 0,
         'titles': [{'style': 'chapter', 'chapter': 2, 'text': 'Construction', 'opacity': 0.625, 'progress': 3 / 3.5}],
         'dialogue': {'speaker': 'Narrator', 'text': "Humanity's first starship takes shape in Earth orbit."}
@@ -948,6 +993,77 @@ test('cinemaBlockingAt, path', () => {
     const jump = {'type': 'path', 'marks': [{'at': 2, 'position': [0, 0, 0]}, {'at': 2, 'position': [0, 0, 5]}]};
     assert.deepEqual(cinemaBlockingAt(jump, 0), {'position': [0, 0, 5], 'facing': [0, 0, 1]});
     assert.deepEqual(cinemaBlockingAt(jump, 3), {'position': [0, 0, 5], 'facing': [0, 0, 1]});
+
+    // A path with a facing - the actor faces it, whichever way it travels
+    const lowered = {'type': 'path', 'facing': [1, 0, 0], 'marks': [{'at': 0, 'position': [0, 4, 0]}, {'at': 4, 'position': [0, 0, 0]}]};
+    assert.deepEqual(cinemaBlockingAt(lowered, 1), {'position': [0, 3, 0], 'facing': [1, 0, 0]});
+});
+
+
+test('cinemaBlockingAt, smooth path', () => {
+    // A hold, a corner, and a straight - the curve passes through its marks
+    const blocking = {
+        'type': 'path', 'smooth': true,
+        'marks': [
+            {'at': 0, 'position': [0, 0, 0]}, {'at': 10, 'position': [0.1, 0, 0]}, {'at': 12, 'position': [4.1, 0, 0]},
+            {'at': 14, 'position': [4.1, 4, 0]}, {'at': 16, 'position': [4.1, 8, 0]}
+        ]
+    };
+    assertClose(cinemaBlockingAt(blocking, 0), {'position': [0, 0, 0], 'facing': [1, 0, 0]});
+    assertClose(cinemaBlockingAt(blocking, 12).position, [4.1, 0, 0]);
+    assertClose(cinemaBlockingAt(blocking, 16), {'position': [4.1, 8, 0], 'facing': [0, 1, 0]});
+    assertClose(cinemaBlockingAt(blocking, 20), {'position': [4.1, 8, 0], 'facing': [0, 1, 0]});
+
+    // The hold eases out - it doesn't overshoot its mark backward
+    const holding = [1, 5, 9.5].map((time) => cinemaBlockingAt(blocking, time).position[0]);
+    assert(holding.every((holdX) => holdX >= 0 && holdX <= 0.1));
+
+    // No corner - the facing turns smoothly through the corner's mark, between its spans' directions
+    const [cornerX, cornerY] = cinemaBlockingAt(blocking, 12).facing;
+    assert(cornerX > 0.5 && cornerY > 0.5);
+    const before = cinemaBlockingAt(blocking, 11.99).facing;
+    const after = cinemaBlockingAt(blocking, 12.01).facing;
+    assert(Math.abs(before[0] - after[0]) < 0.05 && Math.abs(before[1] - after[1]) < 0.05);
+
+    // A smooth path with a facing, and marks at the same time
+    const lowered = {
+        'type': 'path', 'smooth': true, 'facing': [0, 0, 1],
+        'marks': [{'at': 0, 'position': [0, 4, 0]}, {'at': 0, 'position': [0, 2, 0]}, {'at': 4, 'position': [0, 0, 0]}]
+    };
+    assertClose(cinemaBlockingAt(lowered, 0), {'position': [0, 2, 0], 'facing': [0, 0, 1]});
+    assertClose(cinemaBlockingAt(lowered, 4), {'position': [0, 0, 0], 'facing': [0, 0, 1]});
+
+    // A weave - the path doubles back at its peak, so it eases through it, without surging ahead or overshooting it
+    const weave = {
+        'type': 'path', 'smooth': true,
+        'marks': [{'at': 0, 'position': [0, 0, 0]}, {'at': 4, 'position': [0.1, 0, 4]}, {'at': 8, 'position': [0.2, 0, 0]}]
+    };
+    const peak = [3.5, 4, 4.5].map((time) => cinemaBlockingAt(weave, time).position);
+    assert(peak.every(([peakX, , peakZ]) => peakX >= 0 && peakX <= 0.2 && peakZ <= 4));
+
+    // A hover - the path holds still at a point off the origin, so it has no way to face, and it faces the default way,
+    // steadily, not the way its curve's rounding error points
+    const hover = {
+        'type': 'path', 'smooth': true,
+        'marks': [{'at': 0, 'position': [0.3, 30, 0.7]}, {'at': 42, 'position': [0.3, 30, 0.7]}, {'at': 50, 'position': [0.3, 30, 0.7]}]
+    };
+    for (const time of [0.5, 5, 10, 13, 41, 47]) {
+        assert.deepEqual(cinemaBlockingAt(hover, time), {'position': [0.3, 30, 0.7], 'facing': [1, 0, 0]});
+    }
+});
+
+
+test('cinemaFrame, accelerations', () => {
+    // On an orbit, toward its center - and none at rest
+    const [scene] = testFilm.scenes;
+    const cast = [
+        {'name': 'moon', 'blocking': {'type': 'orbit', 'radius': 10, 'period': 20}},
+        {'name': 'rock', 'blocking': {'type': 'mark', 'position': [1, 2, 3]}}
+    ];
+    const {moon, rock} = cinemaFrame(cinemaReel({...testFilm, 'scenes': [{...scene, cast}]}), 2, timeVariables).actors;
+    const turnRate = 2 * Math.PI / 20;
+    moon.acceleration.forEach((value, axis) => assert(Math.abs(value + turnRate ** 2 * moon.position[axis]) < 1e-3));
+    assert.deepEqual(rock.acceleration, [0, 0, 0]);
 });
 
 
@@ -1293,6 +1409,41 @@ test('cinemaOverlay, without bars', () => {
         ['CHAPTER 2', 400, 100], ['Construction', 400, 140], ['SPACESHIP', 400, 90], ['>> FLIGHT: GO.', 400, 208], ['CC', 33, 198.5]
     ]);
     assertClose(ctx.calls.filter((call) => call[0] === 'fillRect'), [['fillRect', 294.4, 184, 211.2, 32]]);
+});
+
+
+test('cinemaOverlay, lower third', () => {
+    // A wide frame's lower third - its name, and its lines beneath it, above the bottom bar, beside a rule
+    const ctx = alphaContext();
+    const frame = {'fade': 0, 'titles': [{'style': 'lowerThird', 'text': 'Song\nArtist\nAlbum', 'opacity': 0.5}], 'dialogue': null};
+    cinemaOverlay(ctx, frame, 800, 450, {...overlayOptions, 'letterboxTop': 44, 'letterboxBottom': 40});
+    assert.deepEqual(ctx.calls, [
+        ['fillRect', 0, 0, 800, 44],
+        ['fillRect', 0, 410, 800, 40],
+        ['fillRect', 40, 300, 3, 80],
+        ['fillText', 'Song', 54, 324],
+        ['fillText', 'Artist', 54, 347],
+        ['fillText', 'Album', 54, 370]
+    ]);
+    assert.deepEqual(ctx.fills, [
+        ['Song', '#eeeeee', 'bold 24px Font', 'start'],
+        ['Artist', '#999999', '15px Font', 'start'],
+        ['Album', '#999999', '15px Font', 'start']
+    ]);
+    assert.deepEqual(ctx.alphas.slice(2), [
+        ['fillRect', 0.5, '#7fd8ff'], ['fillText', 0.5, '#eeeeee'], ['fillText', 0.5, '#999999'], ['fillText', 0.5, '#999999']
+    ]);
+    assert.equal(ctx.globalAlpha, 1);
+});
+
+
+test('cinemaOverlay, lower third narrow', () => {
+    // A narrow frame's lower third, without a letterbox - smaller, and nearer the edges
+    const ctx = alphaContext();
+    const frame = {'fade': 0, 'titles': [{'style': 'lowerThird', 'text': 'Song\nAlbum', 'opacity': 1}], 'dialogue': null};
+    cinemaOverlay(ctx, frame, 360, 300, overlayOptions);
+    assert.deepEqual(ctx.calls, [['fillRect', 18, 237, 3, 47], ['fillText', 'Song', 32, 254], ['fillText', 'Album', 32, 274]]);
+    assert.deepEqual(ctx.fills, [['Song', '#eeeeee', 'bold 17px Font', 'start'], ['Album', '#999999', '12px Font', 'start']]);
 });
 
 

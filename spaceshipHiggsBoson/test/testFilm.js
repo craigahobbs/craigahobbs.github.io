@@ -8,8 +8,8 @@ import {
     vecSub
 } from '../lib/math3d.js';
 import {
-    filmBilling, filmChapterTime, filmCredits, filmHud, filmLetterboxTop, filmModel, filmScene, filmSetNames, filmShipDrive,
-    filmTelemetry, filmTime, filmVariables, filmVoices, filmVoyageState, reel, shipPortraitScene, voiceActorName
+    filmBilling, filmCredits, filmModel, filmScene, filmSetNames, filmShipDrive, filmTelemetry, filmVariables, filmVoices,
+    filmVoyageState, reel, shipPortraitScene
 } from '../lib/film.js';
 import {giantStorm, landField, smoothstep, surface} from '../lib/surfaces.js';
 import {meshes, stars} from '../lib/models.js';
@@ -51,6 +51,10 @@ function groundTrack(scene) {
     const matrix = scene.meshes[0].matrix.map((value) => value / 600);
     return [Math.asin(matrix[4]) / deg, Math.atan2(-matrix[5], matrix[3]) / deg];
 }
+
+
+// The player's heads-up display's height - its top letterbox bar's - in pixels
+const hudHeight = 44;
 
 
 // The Earth close-up set's Earth center
@@ -132,18 +136,6 @@ test('filmBilling', () => {
 });
 
 
-test('voiceActorName', () => {
-    assert.equal(voiceActorName('male'), 'John');
-    assert.equal(voiceActorName('female'), 'Mary');
-    assert.equal(voiceActorName('robert'), 'Robert');
-});
-
-
-test('voiceActorName, default voice', () => {
-    assert.equal(voiceActorName(null), 'John');
-});
-
-
 test('filmCredits', () => {
     assert.deepEqual(filmCredits().split('\n'), [
         'Starring',
@@ -185,16 +177,6 @@ test('filmCredits', () => {
         '',
         'Spaceship Higgs-Boson'
     ]);
-});
-
-
-test('filmTime', () => {
-    assert.equal(filmTime(0), '0:00');
-    assert.equal(filmTime(9.99), '0:09');
-    assert.equal(filmTime(59.5), '0:59');
-    assert.equal(filmTime(60), '1:00');
-    assert.equal(filmTime(125), '2:05');
-    assert.equal(filmTime(reel.duration), '6:20');
 });
 
 
@@ -611,7 +593,7 @@ test('filmScene, α Centauri storm', () => {
         const storm = vecAdd(matApply(globe.matrix, spherePoint([0, 0, 0], 1, stormLat, stormLon)), globe.position);
         assert.ok(vecDot(vecSub(storm, globe.position), vecSub(frame.camera.eye, storm)) > 0);
         const [stormX, stormY] = projectPoint(frame.camera, 960, 540, storm);
-        assert.ok(stormX > 0 && stormX < 960 && stormY > filmLetterboxTop && stormY < 540 - filmLetterboxTop, `${stormX}, ${stormY}`);
+        assert.ok(stormX > 0 && stormX < 960 && stormY > hudHeight && stormY < 540 - hudHeight, `${stormX}, ${stormY}`);
     }
 });
 
@@ -809,37 +791,4 @@ test('filmTelemetry', () => {
     assert.equal(filmTelemetry(frameAt(20)), '');
     assert.equal(filmTelemetry(frameAt(328)), '');
     assert.equal(filmTelemetry(frameAt(351)), '');
-});
-
-
-test('filmLetterboxTop', () => {
-    assert.equal(filmLetterboxTop, 44);
-});
-
-
-test('filmHud', () => {
-    // The chapter, and the telemetry
-    assert.deepEqual(filmHud(frameAt(100)), {'chapter': '4 / 11 · Outbound', 'telemetry': filmTelemetry(frameAt(100))});
-    assert.notEqual(filmHud(frameAt(100)).telemetry, '');
-
-    // The title has no telemetry
-    assert.deepEqual(filmHud(frameAt(0)), {'chapter': '1 / 11 · Title', 'telemetry': ''});
-});
-
-
-test('filmChapterTime', () => {
-    // Previous goes to the start of the scene
-    assert.equal(filmChapterTime(100, -1), 76);
-    assert.equal(filmChapterTime(78, -1), 76);
-
-    // Near the start of a scene, previous goes to the previous scene - but not before the first
-    assert.equal(filmChapterTime(77, -1), 54);
-    assert.equal(filmChapterTime(76, -1), 54);
-    assert.equal(filmChapterTime(1, -1), 0);
-
-    // Next goes to the next scene, or to the end
-    assert.equal(filmChapterTime(0, 1), 16);
-    assert.equal(filmChapterTime(100, 1), 120);
-    assert.equal(filmChapterTime(230, 1), 268);
-    assert.equal(filmChapterTime(360, 1), 380);
 });

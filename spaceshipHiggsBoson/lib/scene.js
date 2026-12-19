@@ -142,10 +142,11 @@ function projectView(camera, width, height, view, depthMin) {
  * @property {Object[]} paths - The polylines - each its "points", "color" ([r, g, b, a] - 0-255, and alpha 0-1),
  *     "width" (pixels), "dash" ([on, off] pixels, or null), "dashOffset" (pixels), "closed", "soft" (a soft edge), and
  *     "offset" toward the eye (a path drawn in front of the surface it lies on)
- * @property {Object[]} glows - The glow discs - each its "center", its world "radius", its "gradient" name, and its
- *     "offset" toward the eye (a glow in front of its body, or behind it if negative)
- * @property {Object[]} suns - The suns - each its "direction", its "glow" gradient name, its glow's "radius" and its
- *     core's "coreRadius" (radians), and its "core" color
+ * @property {Object[]} glows - The glow discs - each its "center", its world "radius", its "gradient" (a
+ *     [gradient]{@link module:lib/renderer.gradients}'s name, or its stops), its "offset" toward the eye (a glow in
+ *     front of its body, or behind it if negative), and its "opacity"
+ * @property {Object[]} suns - The suns - each its "direction", its "glow" gradient (a name, or stops), its glow's
+ *     "radius" and its core's "coreRadius" (radians), and its "core" color
  * @property {Object[]} stars - The stars - each its "direction", "radius" (pixels), and "color" ([r, g, b, a])
  * @property {Object[]} labels - The labels - each its "point" (or its "direction") and its "text"
  * @property {?Object} sky - The sky, behind the stars - its "surface" (a map of directions) and its "opacity" - or null
@@ -229,11 +230,12 @@ export function sceneAddPath(scene, points, style) {
  * @param {module:lib/scene~Scene} scene - The scene
  * @param {number[]} center - The center
  * @param {number} radius - The world radius
- * @param {string} gradient - The gradient name
+ * @param {string|Array[]} gradient - The gradient - a [gradient]{@link module:lib/renderer.gradients}'s name, or its stops
  * @param {number} offset - The offset toward the eye - in front of its body, or behind it if negative
+ * @param {number} [opacity = 1] - The opacity, 0 to 1 - a glow fades, or pulses
  */
-export function sceneAddGlow(scene, center, radius, gradient, offset) {
-    scene.glows.push({center, radius, gradient, offset});
+export function sceneAddGlow(scene, center, radius, gradient, offset, opacity = 1) {
+    scene.glows.push({center, radius, gradient, offset, opacity});
 }
 
 
@@ -261,7 +263,7 @@ const sunCoreMin = 0.0045;
  * @param {module:lib/scene~Scene} scene - The scene
  * @param {number[]} direction - The direction
  * @param {number} scale - The apparent size
- * @param {string} glow - The glow's gradient name
+ * @param {string|Array[]} glow - The glow's gradient - a name, or stops
  * @param {number[]} core - The core's color
  * @param {?string} label - The label, or null for none
  */

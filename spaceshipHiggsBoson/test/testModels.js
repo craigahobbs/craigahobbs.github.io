@@ -153,7 +153,7 @@ test('viewerScene, drive', () => {
     assert.equal(scene.meshes[0].mesh, meshes(0).ship);
     assert.equal(scene.meshes[1].mesh, meshes(0).plume);
     assert.deepEqual(scene.glows.map((glow) => glow.gradient), ['navRed', 'navGreen', 'strobe', 'strobe', 'engine']);
-    assert.deepEqual(scene.glows[4], {'center': [-6.9, 0, 0], 'radius': 2.6, 'gradient': 'engine', 'offset': 0.5});
+    assert.deepEqual(scene.glows[4], {'center': [-6.9, 0, 0], 'radius': 2.6, 'gradient': 'engine', 'offset': 0.5, 'opacity': 1});
     assert.equal(scene.paths.length, 5);
     assert.deepEqual(scene.labels, []);
 });
@@ -165,8 +165,8 @@ test('sceneAddEarth', () => {
 
     // The atmosphere's glow behind the Earth, and its haze in front of it
     assert.deepEqual(scene.glows, [
-        {'center': [1, 2, 3], 'radius': earthDisplayRadius * 1.13, 'gradient': 'atmosphere', 'offset': -6},
-        {'center': [1, 2, 3], 'radius': earthDisplayRadius * 1.02, 'gradient': 'haze', 'offset': earthDisplayRadius * 0.98}
+        {'center': [1, 2, 3], 'radius': earthDisplayRadius * 1.13, 'gradient': 'atmosphere', 'offset': -6, 'opacity': 1},
+        {'center': [1, 2, 3], 'radius': earthDisplayRadius * 1.02, 'gradient': 'haze', 'offset': earthDisplayRadius * 0.98, 'opacity': 1}
     ]);
 
     // The Earth, covered by its surface, a half turn after 45 seconds - the Low level has no clouds
@@ -270,8 +270,8 @@ test('sceneAddShip, lights', () => {
     const scene = emptyScene();
     sceneAddShip(scene, meshes(0), qualityLevels[0], matRotY(0), [0, 0, 0], 0.5, {'power': 0.5, 'bubble': 0, 'plume': false});
     assert.deepEqual(scene.glows, [
-        {'center': [-0.7, 0, 3.5], 'radius': 0.4, 'gradient': 'navRed', 'offset': 0},
-        {'center': [-0.7, 0, -3.5], 'radius': 0.4, 'gradient': 'navGreen', 'offset': 0}
+        {'center': [-0.7, 0, 3.5], 'radius': 0.4, 'gradient': 'navRed', 'offset': 0, 'opacity': 1},
+        {'center': [-0.7, 0, -3.5], 'radius': 0.4, 'gradient': 'navGreen', 'offset': 0, 'opacity': 1}
     ]);
     assertNear(scene.paths[0].color[3], (0.15 + 0.2 * (0.5 + 0.5 * Math.sin(2))) * 0.5);
 
@@ -297,7 +297,7 @@ test('sceneAddShip, drive and bubble', () => {
     assert.equal(scene.meshes.length, 2);
     assert.equal(scene.meshes[0].mesh, levelMeshes.ship);
     assert.equal(scene.meshes[1].mesh, levelMeshes.plume);
-    assert.deepEqual(scene.glows[6], {'center': [-6.9, 0, 0], 'radius': 2.6, 'gradient': 'engine', 'offset': 0.5});
+    assert.deepEqual(scene.glows[6], {'center': [-6.9, 0, 0], 'radius': 2.6, 'gradient': 'engine', 'offset': 0.5, 'opacity': 1});
 
     // The fine detail's marker lights, on the ring's detectors
     assert.deepEqual(scene.glows.slice(2, 6).map((glow) => [glow.gradient, glow.center]), [

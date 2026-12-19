@@ -17,6 +17,13 @@ mission.
 The dialogue is spoken by [PicoVox](https://github.com/craigahobbs/picovox#readme), and the score is played by
 [picosong](https://github.com/craigahobbs/picosong#readme) - both synthesized in the browser.
 
+The movie player plays other movies too:
+
+- **[Cornbread](https://craigahobbs.github.io/spaceshipHiggsBoson/movies/cornbread/)** - a music video for the Plunk
+  Originals album "Cornbread"
+
+To make a movie for the player, see the [movie skill](movies/SKILL.md).
+
 
 ## Development
 

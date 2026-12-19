@@ -15,6 +15,13 @@ $(eval $(call WGET, https://craigahobbs.github.io/javascript-build/Makefile.base
 $(eval $(call WGET, https://craigahobbs.github.io/javascript-build/jsdoc.json))
 
 
+# The movies - each in its own directory under movies/, with its page, its modules, and its tests (movies/*/test/)
+NODE_TEST_ARGS := --test-reporter spec "test/**/*.js" "movies/*/test/*.js"
+C8_ARGS := --100 --all --allowExternal --src lib/ --src test/ --src movies/
+LINT_ARGS := lib/ test/ movies/
+JSDOC_ARGS := -c jsdoc.json -r README.md lib/ movies/*/*.js
+
+
 # Include javascript-build
 USE_JSDOM := 1
 include Makefile.base

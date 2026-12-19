@@ -23,7 +23,7 @@
  * @module lib/cinema
  */
 
-import {deg, vecAdd, vecDirection, vecLerp} from './math3d.js';
+import {deg, vecAdd, vecDirection, vecLength, vecLerp, vecScale, vecSub} from './math3d.js';
 import {schemaParse, schemaValidate} from 'bare-script/lib/include.js';
 import {rotateX} from './scene.js';
 
@@ -223,8 +223,11 @@ struct CinemaBlocking
     optional CinemaVector position
     optional CinemaVector facing
 
-    # Path - the actor's marks, in time order - the actor faces its direction of travel
+    # Path - the actor's marks, in time order - the actor faces its direction of travel, unless its facing is given
+    # (a loaf lowered onto a table stays level). A path is straight from mark to mark, unless it's smooth: a curve
+    # through its marks, without a corner, that eases into and out of its holds.
     optional CinemaMark[len > 1] marks
+    optional bool smooth
 
     # Orbit - the orbit's center, radius, period (seconds), starting angle (degrees), and inclination about the
     # x-axis (degrees) - the actor faces its direction of travel
@@ -367,6 +370,10 @@ enum CinemaTitleStyle
 
     # A time card - when the shot takes place (e.g., "Month 2"), at the picture's top left
     time
+
+    # A lower third - who or what is on screen (a music video's song, or a speaker's name and role), at the picture's
+    # bottom left - each line of the text is a line, and the first is the name
+    lowerThird
 
 
 # A sound cue
@@ -695,6 +702,55 @@ export function cinemaMusicAt(reel, time) {
 
 
 /**
+ * The film time of the start of the next (direction > 0) or previous chapter (a scene) - previous goes to the start of
+ * the scene, or to the previous scene when near its start; next goes to the next scene, or to the end
+ *
+ * @param {module:lib/cinema~Reel} reel - The reel
+ * @param {number} time - The film time, in seconds
+ * @param {number} direction - The direction - -1 or 1
+ * @returns {number}
+ */
+export function cinemaChapterTime(reel, time, direction) {
+    let index = cinemaSceneIndex(reel, time);
+    if (direction < 0) {
+        index = time - reel.scenes[index].start < 2 && index > 0 ? index - 1 : index;
+        return reel.scenes[index].start;
+    }
+    return index < reel.scenes.length - 1 ? reel.scenes[index + 1].start : reel.duration;
+}
+
+
+/**
+ * Format a film time as minutes and seconds (e.g. "2:05")
+ *
+ * @param {number} seconds - The time, in seconds
+ * @returns {string}
+ */
+export function cinemaTimeText(seconds) {
+    const wholeSeconds = Math.floor(seconds);
+    return `${Math.floor(wholeSeconds / 60)}:${String(wholeSeconds % 60).padStart(2, '0')}`;
+}
+
+
+/**
+ * A voice actor's name - PicoVox's "male" and "female" voices are John and Mary, and a speaker without a voice actor
+ * has the default voice, John's
+ *
+ * @param {?string} actor - The voice actor, or null for the default voice
+ * @returns {string}
+ */
+export function cinemaVoiceActorName(actor) {
+    const voice = actor ?? 'male';
+    if (voice === 'male') {
+        return 'John';
+    } else if (voice === 'female') {
+        return 'Mary';
+    }
+    return voice[0].toUpperCase() + voice.slice(1);
+}
+
+
+/**
  * A frame - what the camera sees at a time
  *
  * @typedef {Object} Frame
@@ -710,8 +766,8 @@ export function cinemaMusicAt(reel, time) {
  * @property {string} set - The shot's set
  * @property {?string} lighting - The set's lighting setup
  * @property {Object} camera - The camera - its "eye", "target", and "lens"
- * @property {Object} actors - The actors on the shot's set, by name - each its "position", "facing", "scale",
- *     "label", and "beats" (the time since each beat began, by name)
+ * @property {Object} actors - The actors on the shot's set, by name - each its "position", "facing", "acceleration"
+ *     (for leaning it into its turns), "scale", "label", and "beats" (the time since each beat began, by name)
  * @property {number} fade - The fade to black, 0 to 1
  * @property {Object[]} titles - The titles - each its "style", "text", "opacity", and "progress" through its duration
  *     (0 to 1), and a chapter card's "chapter"
@@ -757,8 +813,10 @@ export function cinemaFrame(reel, timeFilm, variablesFn) {
                     beats[beat.name] = sceneTime - beat.at;
                 }
             }
+            const place = cinemaBlockingAt(actor.blocking, sceneTime);
             actors[actor.name] = {
-                ...cinemaBlockingAt(actor.blocking, sceneTime),
+                ...place,
+                'acceleration': blockingAcceleration(actor.blocking, sceneTime, place.position),
                 beats,
                 'scale': actor.scale ?? 1,
                 'label': actor.label ?? null
@@ -957,20 +1015,72 @@ export function cinemaBlockingAt(blocking, time) {
         };
     } else if (blocking.type === 'path') {
         const {marks} = blocking;
-        let ixMark = 1;
-        while (ixMark < marks.length - 1 && time >= marks[ixMark].at) {
-            ixMark += 1;
+        if (blocking.smooth) {
+            // A smooth path's actor faces along its chord from a half second before to a half second after (within the
+            // path's time), so that it turns smoothly, even into and out of a hold
+            const middle = Math.min(Math.max(time, marks[0].at + 0.5), marks[marks.length - 1].at - 0.5);
+            return {
+                'position': smoothPathPoint(marks, time),
+                'facing': blocking.facing ?? vecDirection(smoothPathPoint(marks, middle - 0.5), smoothPathPoint(marks, middle + 0.5))
+            };
         }
-        const markFrom = marks[ixMark - 1];
-        const markTo = marks[ixMark];
-        const span = markTo.at - markFrom.at;
-        const fraction = span > 0 ? Math.max(0, Math.min(1, (time - markFrom.at) / span)) : 1;
+        const {ixMark, fraction} = pathSpan(marks, time);
+        const [markFrom, markTo] = [marks[ixMark - 1], marks[ixMark]];
         return {
             'position': vecLerp(markFrom.position, markTo.position, fraction),
-            'facing': vecDirection(markFrom.position, markTo.position)
+            'facing': blocking.facing ?? vecDirection(markFrom.position, markTo.position)
         };
     }
     return {'position': blocking.position ?? [0, 0, 0], 'facing': blocking.facing ?? [1, 0, 0]};
+}
+
+
+// A path's span at a time - the index of the mark it ends at, its duration, and the fraction of it past
+function pathSpan(marks, time) {
+    let ixMark = 1;
+    while (ixMark < marks.length - 1 && time >= marks[ixMark].at) {
+        ixMark += 1;
+    }
+    const span = marks[ixMark].at - marks[ixMark - 1].at;
+    const fraction = span > 0 ? Math.max(0, Math.min(1, (time - marks[ixMark - 1].at) / span)) : 1;
+    return {ixMark, span, fraction};
+}
+
+
+// A smooth path's position at a time - a cubic Hermite curve, its velocity at each mark along its neighbors' chord
+function smoothPathPoint(marks, time) {
+    const {ixMark, span, fraction} = pathSpan(marks, time);
+    const terms = [
+        marks[ixMark - 1].position, vecScale(markVelocity(marks, ixMark - 1), span),
+        marks[ixMark].position, vecScale(markVelocity(marks, ixMark), span)
+    ];
+    const [s1, s2, s3] = [fraction, fraction ** 2, fraction ** 3];
+    const weights = [2 * s3 - 3 * s2 + 1, s3 - 2 * s2 + s1, 3 * s2 - 2 * s3, s3 - s2];
+    return terms.reduce((sum, vector, ixTerm) => vecAdd(sum, vecScale(vector, weights[ixTerm])), [0, 0, 0]);
+}
+
+
+// A smooth path's velocity at a mark - along its neighbors' chord, and as fast as the slower of its spans (so that the
+// path doesn't overshoot a hold), or slower where the path doubles back (so that it eases through the peak of a weave);
+// the first and last marks' are their spans'
+function markVelocity(marks, ixMark) {
+    const spanVelocity = (ixSpan) => {
+        const [markFrom, markTo] = [marks[ixSpan], marks[ixSpan + 1]];
+        return vecScale(vecSub(markTo.position, markFrom.position), 1 / Math.max(markTo.at - markFrom.at, 1e-6));
+    };
+    const before = spanVelocity(Math.max(0, ixMark - 1));
+    const after = spanVelocity(Math.min(marks.length - 2, ixMark));
+    const chord = vecAdd(before, after);
+    const chordLength = vecLength(chord);
+    return vecScale(chord, Math.min(vecLength(before), vecLength(after), chordLength) / Math.max(chordLength, 1e-9));
+}
+
+
+// An actor's acceleration on its blocking at a scene time - from its positions a tenth of a second before and after
+function blockingAcceleration(blocking, time, position) {
+    const before = cinemaBlockingAt(blocking, time - 0.1).position;
+    const after = cinemaBlockingAt(blocking, time + 0.1).position;
+    return vecScale(vecAdd(vecSub(before, position), vecSub(after, position)), 100);
 }
 
 
@@ -1125,6 +1235,20 @@ export function cinemaOverlay(ctx, frame, width, height, options) {
             text(title.text.toUpperCase(), width / 2, titleY + 38, Math.min(wide ? 18 : 14, width / 24), accentColor, true);
         } else if (title.style === 'time') {
             text(title.text.toUpperCase(), wide ? 32 : 16, barTop + (wide ? 40 : 28), wide ? 18 : 13, accentColor, true, 'start');
+        } else if (title.style === 'lowerThird') {
+            // The name, and its lines beneath it, above the bottom bar - and a rule beside them
+            const [name, ...lines] = title.text.split('\n');
+            const nameSize = wide ? 24 : 17;
+            const lineSize = wide ? 15 : 12;
+            const left = wide ? 40 : 18;
+            const bottom = height - barBottom - (wide ? 36 : 22);
+            const top = bottom - nameSize - (lineSize + 8) * lines.length;
+            ctx.fillStyle = accentColor;
+            ctx.fillRect(left, top - 4, 3, bottom - top + 10);
+            text(name, left + 14, top + nameSize - 4, nameSize, textColor, true, 'start');
+            lines.forEach((line, ixLine) => {
+                text(line, left + 14, top + nameSize + (lineSize + 8) * (ixLine + 1) - 4, lineSize, dimColor, false, 'start');
+            });
         } else if (title.style === 'roll') {
             // The roll rises from below the picture (between the letterbox bars) until its last line is above it
             const rollSize = wide ? 18 : 13;

@@ -121,7 +121,8 @@ export function vecLerp(vecA, vecB, fraction) {
 
 
 /**
- * The unit direction from one point to another - +x if they're the same
+ * The unit direction from one point to another - +x if they're the same, or so near (within rounding error) that the
+ * way from one to the other is only noise
  *
  * @param {number[]} vecFrom - The point from
  * @param {number[]} vecTo - The point to
@@ -130,7 +131,7 @@ export function vecLerp(vecA, vecB, fraction) {
 export function vecDirection(vecFrom, vecTo) {
     const offset = vecSub(vecTo, vecFrom);
     const length = vecLength(offset);
-    return length > 0 ? vecScale(offset, 1 / length) : [1, 0, 0];
+    return length > 1e-9 ? vecScale(offset, 1 / length) : [1, 0, 0];
 }
 
 

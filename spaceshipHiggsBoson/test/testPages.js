@@ -1,12 +1,12 @@
 // Licensed under the MIT License
 // https://github.com/craigahobbs/craigahobbs.github.io/blob/main/LICENSE
 
-import {Stills, aboutMarkdown, aboutPage, castPage, storyboardPage} from '../lib/pages.js';
+import {Stills, castPage, storyboardPage} from '../lib/pages.js';
 import {sceneAddLabel, sceneNew} from '../lib/scene.js';
 import {strict as assert} from 'node:assert';
-import {reel} from '../lib/film.js';
+import {cinemaReel} from '../lib/cinema.js';
 import {renderElements} from '../lib/elements.js';
-import {shipLabels} from '../lib/models.js';
+import {spaceshipMovie} from '../lib/spaceship.js';
 import test from 'node:test';
 import {windowNew} from './mocks.js';
 
@@ -45,7 +45,7 @@ test('Stills', () => {
     };
 
     // The stills' renderer draws on its own canvas, whose drawing buffer is kept for copying
-    const stills = new Stills(window);
+    const stills = new Stills(window, spaceshipMovie);
     assert.equal(stills.window, window);
     assert.equal(stills.canvas.ownerDocument, window.document);
     assert.deepEqual(contextArgs, [['webgl', {'preserveDrawingBuffer': true}]]);
@@ -56,7 +56,7 @@ test('Stills', () => {
 test('Stills.still', () => {
     const window = windowNew();
     window.devicePixelRatio = 2;
-    const stills = new Stills(window);
+    const stills = new Stills(window, spaceshipMovie);
     const {gl} = stills.renderer;
     gl.calls.length = 0;
     const scene = sceneNew(camera, [0, 0, -1]);
@@ -93,7 +93,7 @@ test('Stills.still', () => {
 test('Stills.still, no overlay', () => {
     const window = windowNew();
     window.devicePixelRatio = 1.5;
-    const stills = new Stills(window);
+    const stills = new Stills(window, spaceshipMovie);
     const canvas = stills.still(sceneNew(camera, [0, 0, -1]), 333, 187.5);
 
     // The pixel size is rounded
@@ -107,7 +107,7 @@ test('Stills.still, no overlay', () => {
 
 test('Stills.film', () => {
     const window = windowNew();
-    const stills = new Stills(window);
+    const stills = new Stills(window, spaceshipMovie);
     const {gl} = stills.renderer;
 
     // The film's title - its titles are drawn, but not its captions
@@ -128,9 +128,9 @@ test('Stills.film', () => {
 
 test('storyboardPage', () => {
     const window = windowNew();
-    const stills = new Stills(window);
+    const stills = new Stills(window, spaceshipMovie);
     const plays = [];
-    const page = pageRender(window, storyboardPage(stills, 1000, (time) => plays.push(time)));
+    const page = pageRender(window, storyboardPage(spaceshipMovie, stills, 1000, (time) => plays.push(time)));
     assert.equal(
         page.querySelector('p').textContent,
         'The film, shot by shot - 38 shots in 11 scenes, 6:20. Click a still to play the film from its shot.'
@@ -233,7 +233,7 @@ test('storyboardPage', () => {
 
 test('storyboardPage, narrow', () => {
     const window = windowNew();
-    const page = pageRender(window, storyboardPage(new Stills(window), 200, () => null));
+    const page = pageRender(window, storyboardPage(spaceshipMovie, new Stills(window, spaceshipMovie), 200, () => null));
     const panel = page.querySelector('.panel');
     assert.equal(panel.getAttribute('style'), 'width: 200px;');
     assert.equal(panel.querySelector('canvas').style.width, '200px');
@@ -243,11 +243,11 @@ test('storyboardPage, narrow', () => {
 
 test('storyboardPage, lens', () => {
     // The film's shots are filmed at the normal lens - zoom the last shot's
-    const shotCamera = reel.film.scenes[10].shots[0].camera;
+    const shotCamera = spaceshipMovie.reel.film.scenes[10].shots[0].camera;
     shotCamera.lens = 2;
     try {
         const window = windowNew();
-        const page = pageRender(window, storyboardPage(new Stills(window), 1000, () => null));
+        const page = pageRender(window, storyboardPage(spaceshipMovie, new Stills(window, spaceshipMovie), 1000, () => null));
         const panels = [...page.querySelectorAll('.panel')];
         assert.deepEqual(
             panelNotes(panels[37]), ['Shot 11.1 · 5:48 · 32 s', 'Wide shot · The stars', 'Orbit, linear, lens 2x', 'Music: end']
@@ -261,8 +261,8 @@ test('storyboardPage, lens', () => {
 
 test('castPage', () => {
     const window = windowNew();
-    const stills = new Stills(window);
-    const page = pageRender(window, castPage(stills, 1000));
+    const stills = new Stills(window, spaceshipMovie);
+    const page = pageRender(window, castPage(spaceshipMovie, stills, 1000));
     assert.equal(page.querySelector('p').textContent, 'The cast of Spaceship Higgs-Boson, in order of appearance.');
     assert.deepEqual([...page.querySelectorAll('h2')].map((heading) => heading.textContent), ['Starring', 'Voices', 'Locations']);
     const [starring, locations] = page.querySelectorAll('.panels');
@@ -321,100 +321,52 @@ test('castPage', () => {
 });
 
 
+test('castPage, a movie of its own', () => {
+    // A movie of one shot, a bar of music long, and an actor without beats
+    const film = {
+        'title': 'Test',
+        'scenes': [
+            {
+                'name': 'one',
+                'title': 'One',
+                'shots': [{'duration': 20 / 9, 'framing': 'wide', 'set': 'stage', 'camera': {'move': 'static'}}],
+                'cast': [{'name': 'prop', 'blocking': {'type': 'mark'}}]
+            }
+        ]
+    };
+    const stillScene = () => sceneNew({'eye': [0, 0, -10], 'target': [0, 0, 0], 'lens': 1}, [0, 1, 0]);
+    const movie = {
+        ...spaceshipMovie,
+        'reel': cinemaReel(film),
+        'sceneFn': stillScene,
+        'setNames': {'stage': 'The stage'},
+        'billing': {'prop': {'name': 'The Prop', 'role': 'As itself', 'portraitFn': stillScene}},
+        'roles': {},
+        'variablesFn': null
+    };
+    const window = windowNew();
+    const stills = new Stills(window, movie);
+
+    // The cast - the actor without beats has none listed
+    const castElement = pageRender(window, castPage(movie, stills, 1000));
+    const [starring, locations] = castElement.querySelectorAll('.panels');
+    assert.deepEqual([...starring.children].map(panelNotes), [['The Prop', 'As itself', 'Scenes: One']]);
+    assert.deepEqual([...locations.children].map(panelNotes), [['The stage', 'Scenes: One']]);
+
+    // The storyboard - the shot's length is to the tenth of a second
+    const storyboard = pageRender(window, storyboardPage(movie, stills, 1000, () => null));
+    assert.deepEqual(panelNotes(storyboard.querySelector('.panel')), [
+        'Shot 1.1 · 0:00 · 2.2 s', 'Wide shot · The stage', 'Static camera, ease in and out'
+    ]);
+});
+
+
 test('castPage, narrow', () => {
     const window = windowNew();
-    const page = pageRender(window, castPage(new Stills(window), 200));
+    const page = pageRender(window, castPage(spaceshipMovie, new Stills(window, spaceshipMovie), 200));
     for (const panel of page.querySelectorAll('.panel')) {
         assert.equal(panel.getAttribute('style'), 'width: 200px;');
         assert.equal(panel.querySelector('canvas').style.width, '200px');
         assert.equal(panel.querySelector('canvas').style.height, '113px');
     }
-});
-
-
-test('aboutPage', () => {
-    const window = windowNew();
-    const stills = new Stills(window);
-    const page = pageRender(window, aboutPage(stills, 1200));
-
-    // The ship's picture, with its components labeled
-    const [canvas] = page.children;
-    assert.equal(canvas.tagName, 'CANVAS');
-    assert.equal(canvas.style.width, '960px');
-    assert.equal(canvas.style.height, '400px');
-    assert.deepEqual(callsNamed(stills.renderer.gl, 'viewport'), [['viewport', 0, 0, 960, 400]]);
-    assert.deepEqual(canvas.getContext('2d').fills.map(([text]) => text), shipLabels.map(({text}) => text));
-
-    // The ship's design, physics, and mission
-    assert.deepEqual(
-        [...page.querySelectorAll('h2')].map((heading) => heading.textContent),
-        ['The ISV Scalar Dawn', 'The Drive', 'How the Drive Works', 'The Mission', 'Why It Matters']
-    );
-    assert.equal(page.querySelectorAll('h3').length, 4);
-    assert.equal(page.querySelectorAll('table').length, 3);
-});
-
-
-test('aboutPage, narrow', () => {
-    const window = windowNew();
-    const page = pageRender(window, aboutPage(new Stills(window), 600));
-    const [canvas] = page.children;
-    assert.equal(canvas.style.width, '600px');
-    assert.equal(canvas.style.height, '400px');
-});
-
-
-test('aboutMarkdown', () => {
-    const lines = aboutMarkdown();
-    assert.deepEqual(lines.filter((line) => line.startsWith('#')), [
-        '## The ISV Scalar Dawn',
-        '## The Drive',
-        '## How the Drive Works',
-        '### 1. Making Higgs bosons',
-        '### 2. Shedding inertia',
-        '### 3. Thrust from decay',
-        '### 4. Relativistic flight',
-        '## The Mission',
-        '## Why It Matters'
-    ]);
-
-    // The drive's and the mission's parameters
-    const tableRows = lines.filter((line) => line.startsWith('| ') && !line.startsWith('| ---'));
-    assert.deepEqual(tableRows.slice(8), [
-        '| Drive parameter | Value |',
-        '| Rest mass | 2000 t |',
-        '| Inertial mass inside the bubble | 2.0 t |',
-        '| Acceleration | 1 g (Earth-normal gravity for the crew) |',
-        '| Thrust | 19.6 kN |',
-        '| Exhaust beam power | 5.88 TW |',
-        '| Higgs bosons decayed per second | 2.93 × 10²⁰ |',
-        '| Propellant mass-energy per leg, with the Higgs drive | 78.7 t |',
-        '| Propellant mass-energy per leg, without it | 78740 t |',
-        '| Mission parameter | Value |',
-        '| Ship time, each way | 3.58 years |',
-        '| Earth time, each way | 6.00 years |',
-        '| Peak velocity | 0.9517 c |',
-        '| Peak Lorentz factor | 3.256 |',
-        '| Time in orbit at α Centauri | 6 months |',
-        '| Round trip, Earth time | 12.5 years |',
-        '| Round trip, crew time | 7.7 years |'
-    ]);
-    assert.equal(tableRows[0], '| Component | Function |');
-    assert.equal(
-        tableRows[4],
-        "| Mass-suppression bubble | An ellipsoidal region of depressed Higgs vacuum that reduces the ship's inertial mass to 0.1% |"
-    );
-
-    // The text's computed values
-    const text = lines.join('\n');
-    assert.ok(text.includes('built in a 400 km Earth orbit (7.67 km/s, one orbit every 92.4 minutes)'));
-    assert.ok(text.includes('by a factor of 1000 cuts the thrust'));
-    assert.ok(text.includes('the output of about 2.93 × 10¹⁴ entire Higgs factory runs'));
-    assert.ok(text.includes('F = (0.001 m₀)·a.'));
-    assert.ok(text.includes('so 5.88 TW of beam power yields 19.6 kN of thrust.'));
-    assert.ok(text.includes('each leg takes 3.58 years on the ship and 6.00 years on Earth'));
-    assert.ok(text.includes('is 7.08 × 10²¹ joules, about 11 years of all the energy humanity uses today'));
-    assert.ok(text.includes('the midpoint of the 4.37-light-year voyage'));
-    assert.ok(text.includes('The crew returns 4.8 years younger'));
-    assert.ok(text.includes('Messages from the crew take 4.37 years to arrive.'));
 });

@@ -2,26 +2,23 @@
 // https://github.com/craigahobbs/craigahobbs.github.io/blob/main/LICENSE
 
 /**
- * Spaceship Higgs-Boson - a simulation of a spaceship powered by a Higgs-Boson drive.
+ * The movie player - Spaceship Higgs-Boson's, which plays any [movie]{@link module:lib/movie~Movie}.
  *
- * The ISV Scalar Dawn is a theoretical spacecraft that uses the Higgs boson twice. Its Higgs factory ring produces
- * Higgs bosons whose coherent excitation of the Higgs field suppresses the ship's inertial mass, and the bosons'
- * decay products, collimated by a magnetic nozzle, are its exhaust. The application's pages are a film of the ship's
- * round trip to Alpha Centauri - with its dialogue said aloud, closed captions, and a score, which can be watched in
- * VR - the film's storyboard and cast, a 3D ship viewer, and an about page. The 3D renderer adjusts its detail to the
- * machine's measured performance.
+ * The application's pages are the movie's film - with its dialogue said aloud, closed captions, sound effects, and a
+ * score, which can be watched in VR - its storyboard and cast, and the movie's viewer (its subject in 3D) and about
+ * pages, if it has them. The 3D renderer adjusts its detail to the machine's measured performance.
  *
  * @module lib/app
  */
 
 import {Renderer, drawLabels, flatView} from './renderer.js';
-import {Stills, aboutPage, castPage, storyboardPage} from './pages.js';
+import {Stills, castPage, storyboardPage} from './pages.js';
 import {VRSession, vrSupported} from './xr.js';
-import {accelG, driveSpecs, formatScientific, restMassTonnes, shipName} from './physics.js';
-import {accentColor, fontFamily, overlayStyle, panelFill, panelStroke, textColor, textDim} from './style.js';
-import {cinemaCuts, cinemaFrame, cinemaOverlay, cinemaSceneIndex, drawText} from './cinema.js';
-import {filmChapterTime, filmHud, filmLetterboxTop, filmScene, filmTime, filmVariables, reel} from './film.js';
-import {qualityLevels, viewerPitch, viewerScene, viewerYaw} from './models.js';
+import {accentColor, fontFamily, overlayStyle, textColor} from './style.js';
+import {
+    cinemaChapterTime, cinemaCuts, cinemaFrame, cinemaOverlay, cinemaSceneIndex, cinemaTimeText, drawText
+} from './cinema.js';
+import {qualityLevels, viewerPitch, viewerYaw} from './models.js';
 import {FilmPlayer} from './player.js';
 import {LookAround} from './comfort.js';
 import {Music} from './music.js';
@@ -29,29 +26,31 @@ import {Output} from './audio.js';
 import {Voices} from './voice.js';
 import {cameraTurn} from './scene.js';
 import {renderElements} from './elements.js';
-import {score} from './score.js';
-
-
-/** The application's title */
-export const appTitle = 'Spaceship Higgs-Boson';
 
 
 /**
- * The application's pages
+ * A movie's pages - the video, the storyboard, and the cast, and the viewer and the about page if the movie has them
  *
- * @type {Object[]}
+ * @param {module:lib/movie~Movie} movie - The movie
+ * @returns {Object[]} The pages - each its "name" and "title"
  */
-export const appPages = [
-    {'name': 'video', 'title': 'Video'},
-    {'name': 'storyboard', 'title': 'Storyboard'},
-    {'name': 'cast', 'title': 'Cast'},
-    {'name': 'viewer', 'title': 'Viewer'},
-    {'name': 'about', 'title': 'About'}
-];
+export function appPages(movie) {
+    return [
+        {'name': 'video', 'title': 'Video'},
+        {'name': 'storyboard', 'title': 'Storyboard'},
+        {'name': 'cast', 'title': 'Cast'},
+        movie.viewer !== null ? {'name': 'viewer', 'title': 'Viewer'} : null,
+        movie.aboutFn !== null ? {'name': 'about', 'title': 'About'} : null
+    ].filter((page) => page !== null);
+}
 
 
-// The storage key of the user settings (local storage), and the prefix of the pages' playback state (session storage)
+// The storage key of the user settings (local storage) - the player's, which every movie shares
 const settingsKey = 'spaceshipHiggsBoson';
+
+
+// The heads-up display's height - the top letterbox bar's - in pixels
+const hudHeight = 44;
 
 
 /**
@@ -234,9 +233,12 @@ export class App {
      * Create the application
      *
      * @param {Window} window - The window
+     * @param {module:lib/movie~Movie} movie - The movie
      */
-    constructor(window) {
+    constructor(window, movie) {
         this.window = window;
+        this.movie = movie;
+        this.pages = appPages(movie);
         this.page = null;
         this.settings = storageLoad(window.localStorage, settingsKey, settingsDefault);
         this.quality = 'auto';
@@ -268,9 +270,9 @@ export class App {
             'workerURL': new URL('voiceWorker.js', import.meta.url).href,
             'picovoxURL': import.meta.resolve('picovox/lib/index.js')
         });
-        this.music = new Music(output, score);
+        this.music = new Music(output, movie.score);
         this.player = new FilmPlayer({
-            reel, 'variablesFn': filmVariables, output, 'voices': this.voices, 'music': this.music,
+            'reel': movie.reel, 'variablesFn': movie.variablesFn, output, 'voices': this.voices, 'music': this.music,
             'clockFn': () => window.performance.now()
         });
         this.player.sound = this.settings.sound;
@@ -283,7 +285,7 @@ export class App {
      */
     async main() {
         const {window} = this;
-        window.document.title = appTitle;
+        window.document.title = this.movie.reel.film.title;
         window.addEventListener('hashchange', () => this.render());
         window.addEventListener('keydown', (event) => this.onKeyDown(event));
         window.addEventListener('pagehide', () => this.save());
@@ -320,24 +322,26 @@ export class App {
 
         // The header, and the page - the video and viewer pages fill the window, which doesn't scroll
         document.documentElement.classList.toggle('stage-page', this.page === 'video' || this.page === 'viewer');
-        renderElements(document.body, [headerElements(this.page), {'html': 'div', 'attr': {'id': 'page'}}]);
+        renderElements(document.body, [
+            headerElements(this.movie.reel.film.title, this.pages, this.page), {'html': 'div', 'attr': {'id': 'page'}}
+        ]);
         const pageElement = document.getElementById('page');
-        if (!appPages.some((pageInfo) => pageInfo.name === this.page)) {
+        if (!this.pages.some((pageInfo) => pageInfo.name === this.page)) {
             renderElements(pageElement, {'html': 'div', 'attr': {'class': 'document'}, 'elem': {'html': 'p', 'elem': [
                 {'html': 'b', 'elem': {'text': 'Error:'}}, {'text': ` Unknown page "${this.page}"`}
             ]}});
         } else if (this.page === 'video' || this.page === 'viewer') {
             this.renderStage(pageElement);
         } else {
-            this.stills ??= new Stills(window);
+            this.stills ??= new Stills(window, this.movie);
             const documentWidth = Math.min(innerWidth, 1000) - 36;
             let elements;
             if (this.page === 'storyboard') {
-                elements = storyboardPage(this.stills, documentWidth, (time) => this.onStoryboardPlay(time));
+                elements = storyboardPage(this.movie, this.stills, documentWidth, (time) => this.onStoryboardPlay(time));
             } else if (this.page === 'cast') {
-                elements = castPage(this.stills, documentWidth);
+                elements = castPage(this.movie, this.stills, documentWidth);
             } else {
-                elements = aboutPage(this.stills, documentWidth);
+                elements = this.movie.aboutFn(this.stills, documentWidth);
             }
             renderElements(pageElement, {'html': 'div', 'attr': {'class': 'document'}, 'elem': elements});
         }
@@ -351,7 +355,7 @@ export class App {
         const canvas = document.createElement('canvas');
         const overlay = document.createElement('canvas');
         overlay.className = 'overlay';
-        overlay.setAttribute('aria-label', isVideo ? `Film - ${reel.film.title}` : `The ${shipName} spacecraft`);
+        overlay.setAttribute('aria-label', isVideo ? `Film - ${this.movie.reel.film.title}` : this.movie.viewer.label);
         overlay.setAttribute('role', 'img');
         overlay.addEventListener('pointerdown', (event) => this.onPointerDown(event));
         overlay.addEventListener('pointermove', (event) => this.onPointerMove(event));
@@ -387,7 +391,7 @@ export class App {
         this.lastActivity = this.window.performance.now();
 
         // Restore the page's playback state
-        const playback = storageLoad(this.window.sessionStorage, `${settingsKey}-${this.page}`, playbackDefault[this.page]);
+        const playback = storageLoad(this.window.sessionStorage, `${this.movie.name}-${this.page}`, playbackDefault[this.page]);
         if (isVideo) {
             this.player.seek(playback.time);
             this.player.playing = false;
@@ -420,9 +424,9 @@ export class App {
     save() {
         if (this.page === 'video') {
             const {time, playing} = this.player;
-            this.window.sessionStorage.setItem(`${settingsKey}-video`, JSON.stringify({time, playing}));
+            this.window.sessionStorage.setItem(`${this.movie.name}-video`, JSON.stringify({time, playing}));
         } else if (this.page === 'viewer') {
-            this.window.sessionStorage.setItem(`${settingsKey}-viewer`, JSON.stringify(this.viewer));
+            this.window.sessionStorage.setItem(`${this.movie.name}-viewer`, JSON.stringify(this.viewer));
         }
     }
 
@@ -496,8 +500,9 @@ export class App {
     // display and controls
     drawVideo() {
         const {width, height, ratio, compact, controlsHeight} = this.stage;
-        const frame = cinemaFrame(reel, this.player.time, filmVariables);
-        const scene = filmScene(frame, this.level);
+        const {reel, sceneFn, variablesFn} = this.movie;
+        const frame = cinemaFrame(reel, this.player.time, variablesFn);
+        const scene = sceneFn(frame, this.level);
         const camera = cameraTurn(frame.camera, this.look.yaw, this.look.pitch);
         this.renderer.render(scene, [flatView(camera, Math.round(width * ratio), Math.round(height * ratio))], {
             'eye': camera.eye, 'pixelScale': ratio, 'background': true, 'labels': false
@@ -510,7 +515,7 @@ export class App {
         const overlayFrame = this.settings.captions ? frame : {...frame, 'dialogue': null};
         const letterboxBottom = compact && this.isIdle(fadeMs) ? 0 : controlsHeight + 6;
         cinemaOverlay(ctx, overlayFrame, width, height, {
-            ...overlayStyle, 'letterboxTop': filmLetterboxTop, letterboxBottom, 'bars': !compact, 'titleY': compact ? compactTitleY : 0.38
+            ...overlayStyle, 'letterboxTop': hudHeight, letterboxBottom, 'bars': !compact, 'titleY': compact ? compactTitleY : 0.38
         });
         if (this.player.waiting) {
             drawPrompt(ctx, waitingPrompt, width, height);
@@ -522,19 +527,20 @@ export class App {
     // timeline, the time, and the controls' states - and hide the controls while the film plays and the user is idle
     updateControls(frame) {
         const {element, ui} = this.stage;
-        const {chapter, telemetry} = filmHud(frame);
-        textSet(ui.chapter, chapter);
-        textSet(ui.telemetry, telemetry);
+        const {reel, telemetryFn} = this.movie;
+        textSet(ui.chapter, `${frame.sceneIndex + 1} / ${reel.scenes.length} · ${frame.sceneTitle}`);
+        textSet(ui.telemetry, telemetryFn !== null ? telemetryFn(frame) : '');
         textSet(ui.status, this.statusText());
         const {time, playing} = this.player;
         const percent = `${100 * time / reel.duration}%`;
         ui.played.style.width = percent;
         ui.thumb.style.left = percent;
-        const timeText = `${filmTime(time)} / ${filmTime(reel.duration)}`;
+        const timeText = `${cinemaTimeText(time)} / ${cinemaTimeText(reel.duration)}`;
         if (ui.time.textContent !== timeText) {
             ui.time.textContent = timeText;
             ui.timeline.setAttribute('aria-valuenow', String(Math.floor(time)));
-            ui.timeline.setAttribute('aria-valuetext', `${filmTime(time)} of ${filmTime(reel.duration)}, ${frame.sceneTitle}`);
+            const durationText = cinemaTimeText(reel.duration);
+            ui.timeline.setAttribute('aria-valuetext', `${cinemaTimeText(time)} of ${durationText}, ${frame.sceneTitle}`);
         }
         const ended = !playing && time >= reel.duration;
         let playIcon = playing && !this.player.waiting ? 'pause' : 'play';
@@ -562,17 +568,18 @@ export class App {
             this.window.performance.now() - this.lastActivity > idleMs + delay;
     }
 
-    // Draw the viewer's frame - the ship, its specifications, and the status
+    // Draw the viewer's frame - the movie's subject, its heads-up display, and the status
     drawViewer() {
         const {width, height, ratio, controlsHeight} = this.stage;
         const {drive, labels} = this.settings;
-        const scene = viewerScene({...this.viewer, 'time': this.window.performance.now() / 1000, drive, labels}, this.level);
+        const {viewer} = this.movie;
+        const scene = viewer.sceneFn({...this.viewer, 'time': this.window.performance.now() / 1000, drive, labels}, this.level);
         this.renderer.render(scene, [flatView(scene.camera, Math.round(width * ratio), Math.round(height * ratio))], {
             'eye': scene.camera.eye, 'pixelScale': ratio, 'background': true, 'labels': false
         });
         const ctx = this.overlayContext();
         drawLabels(ctx, scene, scene.camera, width, height);
-        viewerHud(ctx, this.settings.drive, width, height - controlsHeight - 26, this.statusText());
+        viewer.hudFn(ctx, drive, width, height - controlsHeight - 26, this.statusText());
     }
 
     // The overlay canvas's 2D context, cleared and scaled to the screen's pixels
@@ -601,6 +608,7 @@ export class App {
 
     // The video's controls' element model - the timeline, with its chapter marks, and the control bar
     videoControls() {
+        const {reel} = this.movie;
         const textButton = (name, text, label, title, onClick) => ({
             'html': 'button', 'attr': {'type': 'button', 'class': `${name} text`, 'aria-label': label, title},
             'callback': {'click': onClick}, 'elem': {text}
@@ -714,7 +722,7 @@ export class App {
      * @param {number} direction - The direction
      */
     onChapter(direction) {
-        this.player.seek(filmChapterTime(this.player.time, direction));
+        this.player.seek(cinemaChapterTime(this.movie.reel, this.player.time, direction));
         this.requestFrame();
     }
 
@@ -774,7 +782,7 @@ export class App {
     // The film time at a pointer event's x on the video's timeline
     timelineTime(event) {
         const rect = this.stage.ui.timeline.getBoundingClientRect();
-        return Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * reel.duration;
+        return Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * this.movie.reel.duration;
     }
 
     /**
@@ -796,8 +804,9 @@ export class App {
      */
     onScrubMove(event) {
         const time = this.timelineTime(event);
+        const {reel} = this.movie;
         const {timeline, tip} = this.stage.ui;
-        tip.textContent = `${filmTime(time)} · ${reel.film.scenes[cinemaSceneIndex(reel, time)].title}`;
+        tip.textContent = `${cinemaTimeText(time)} · ${reel.film.scenes[cinemaSceneIndex(reel, time)].title}`;
         const halfTip = tip.offsetWidth / 2;
         const trackWidth = timeline.getBoundingClientRect().width;
         tip.style.left = `${Math.max(halfTip, Math.min(trackWidth - halfTip, trackWidth * time / reel.duration))}px`;
@@ -813,7 +822,7 @@ export class App {
      */
     onScrubEnd() {
         if (this.scrub !== null) {
-            if (this.scrub.playing && this.player.time < reel.duration) {
+            if (this.scrub.playing && this.player.time < this.movie.reel.duration) {
                 this.player.play();
             }
             this.scrub = null;
@@ -843,7 +852,7 @@ export class App {
      * @param {number} time - The film time, in seconds
      */
     onStoryboardPlay(time) {
-        this.window.sessionStorage.setItem(`${settingsKey}-video`, JSON.stringify({time, 'playing': true}));
+        this.window.sessionStorage.setItem(`${this.movie.name}-video`, JSON.stringify({time, 'playing': true}));
         this.window.location.hash = '#page=video';
     }
 
@@ -920,13 +929,14 @@ export class App {
         }
         const vrWidth = 1024;
         const vrHeight = 512;
+        const {reel, sceneFn, variablesFn} = this.movie;
         const vr = new VRSession({
             'window': this.window,
             'renderer': this.renderer,
             'cuts': cinemaCuts(reel),
             'frameFn': () => {
                 this.player.tick();
-                const frame = cinemaFrame(reel, this.player.time, filmVariables);
+                const frame = cinemaFrame(reel, this.player.time, variablesFn);
                 const panelFrame = {...frame, 'fade': 0, 'dialogue': this.settings.captions ? frame.dialogue : null};
                 const titles = panelFrame.titles.map(({style, text, opacity, progress}) => [
                     text, Math.round(opacity * 20), style === 'roll' ? Math.round(progress * 2000) : 0
@@ -934,7 +944,7 @@ export class App {
                 const key = JSON.stringify([titles, panelFrame.dialogue]);
                 return {
                     frame,
-                    'scene': filmScene(frame, this.level),
+                    'scene': sceneFn(frame, this.level),
                     'panel': {key, 'imageFn': () => {
                         const canvas = this.window.document.createElement('canvas');
                         canvas.width = vrWidth;
@@ -1041,8 +1051,8 @@ export const videoKeys = {
     'j': (app) => app.onSeek(app.player.time - 10),
     'l': (app) => app.onSeek(app.player.time + 10),
     'home': (app) => app.onSeek(0),
-    'end': (app) => app.onSeek(reel.duration),
-    ...Object.fromEntries([...'0123456789'].map((digit) => [digit, (app) => app.onSeek(reel.duration * Number(digit) / 10)])),
+    'end': (app) => app.onSeek(app.movie.reel.duration),
+    ...Object.fromEntries([...'0123456789'].map((digit) => [digit, (app) => app.onSeek(app.movie.reel.duration * Number(digit) / 10)])),
     'p': (app) => app.onChapter(-1),
     'n': (app) => app.onChapter(1),
     'arrowup': (app) => app.onVolume(app.settings.volume + 0.1),
@@ -1123,16 +1133,18 @@ function iconButtonSet(button, icon, key) {
 /**
  * The header's element model - the title and the page menu
  *
+ * @param {string} title - The title
+ * @param {Object[]} pages - The pages - each its "name" and "title"
  * @param {string} page - The page's name
  * @returns {Object}
  */
-export function headerElements(page) {
+export function headerElements(title, pages, page) {
     return {'html': 'header', 'elem': [
-        {'html': 'b', 'elem': {'text': appTitle}},
-        appPages.map(({name, title}) => (
+        {'html': 'b', 'elem': {'text': title}},
+        pages.map(({name, 'title': pageTitle}) => (
             name === page ?
-                {'html': 'span', 'attr': {'class': 'current'}, 'elem': {'text': title}} :
-                {'html': 'a', 'attr': {'href': `#page=${name}`}, 'elem': {'text': title}}
+                {'html': 'span', 'attr': {'class': 'current'}, 'elem': {'text': pageTitle}} :
+                {'html': 'a', 'attr': {'href': `#page=${name}`}, 'elem': {'text': pageTitle}}
         ))
     ]};
 }
@@ -1157,50 +1169,3 @@ export function drawPrompt(ctx, prompt, width, height) {
     ctx.stroke();
     drawText(ctx, prompt, width / 2, height / 2 + 8, {'font': fontFamily, 'size': 24, 'fill': textColor, 'bold': true, 'align': 'center'});
 }
-
-
-/**
- * Draw the viewer's heads-up display - the specifications panel, top-right on wide screens and top-left on narrow
- * screens, and the status line and keyboard help above the controls
- *
- * @param {CanvasRenderingContext2D} ctx - The canvas's 2D context
- * @param {boolean} drive - If true, the drive is running
- * @param {number} width - The frame's width
- * @param {number} bottom - The y of the status line
- * @param {string} status - The status text
- */
-export function viewerHud(ctx, drive, width, bottom, status) {
-    const specs = driveSpecs(accelG);
-    const rows = [
-        ['Rest mass', `${restMassTonnes} t`],
-        ['Inertial mass in bubble', `${specs.effectiveTonnes.toFixed(1)} t`],
-        ['Thrust at 1 g', `${(specs.thrust / 1000).toFixed(1)} kN`],
-        ['Exhaust beam power', `${(specs.power / 1e12).toFixed(2)} TW`],
-        ['Higgs bosons per second', formatScientific(specs.higgsRate)],
-        ['Drive', drive ? 'Running' : 'Off']
-    ];
-    const text = (value, textX, textY, size, fill, align, bold) => {
-        drawText(ctx, value, textX, textY, {'font': fontFamily, size, fill, bold, align});
-    };
-    const wide = width >= 760;
-    const panelWidth = Math.min(300, width - 36);
-    const panelX = wide ? width - panelWidth - 18 : 18;
-    ctx.fillStyle = panelFill;
-    ctx.strokeStyle = panelStroke;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(panelX, 18, panelWidth, 36 + 21 * rows.length, 8);
-    ctx.fill();
-    ctx.stroke();
-    text(shipName, panelX + 14, 42, 14, accentColor, 'start', true);
-    rows.forEach(([name, value], ixRow) => {
-        text(name, panelX + 14, 66 + 21 * ixRow, 13, textDim, 'start', false);
-        text(value, panelX + panelWidth - 14, 66 + 21 * ixRow, 13, textColor, 'end', true);
-    });
-    text(status, width - 18, bottom, 12, textDim, 'end', false);
-    if (wide) {
-        const keys = 'Keys: arrows rotate · +/- zoom · space auto-rotate · D drive · L labels · R reset · Q detail';
-        text(keys, 18, bottom, 12, textDim, 'start', false);
-    }
-}
-

@@ -8,11 +8,19 @@ Spaceship Higgs-Boson is a browser application - a simulation of a spaceship pow
 in JavaScript (ES modules, no bundler) and developed using [javascript-build](https://github.com/craigahobbs/javascript-build#readme).
 The application specification is `SPEC.md`.
 
-`index.html` is the page: its import map points the packages at `vendor/`, and it runs `lib/app.js`. The modules:
+`index.html` is the page: its import map points the packages at `vendor/`, and it plays the Spaceship Higgs-Boson
+movie (`lib/spaceship.js`) with the movie player (`lib/app.js`). The player plays any movie: other movies are under
+`movies/`, each in its own directory with its own page, and `movies/SKILL.md` teaches how to make one. The modules:
 
-- `lib/app.js` - the application - the pages (video, storyboard, cast, viewer, and about), the header, the controls
+- `lib/app.js` - the movie player - the pages (video, storyboard, cast, viewer, and about), the header, the controls
   and the keyboard, the render loop and the detail level's adaptation, the settings (local storage) and the playback
   state (session storage), and entering VR
+- `lib/app.css` - the player's styles, which every movie's page links
+- `lib/movie.js` - the movie interface - what a movie gives the player (its reel, score, sets, and pages), and its
+  checks
+- `lib/spaceship.js` - the Spaceship Higgs-Boson movie - its film and score, its viewer page, and its about page
+- `lib/rhythm.js` - a music cue's rhythm - its sections, its drums' hits, and its loudness - so pictures can move with
+  the music
 - `lib/cinema.js` - the cinematography library - a cinema model (Schema Markdown) of films, scenes, shots, camera
   moves, actor blocking and beats, dialogue (each speaker's voice actor, a line's emotion, and the radio), titles,
   sound effects and sound cues, and music cues, and its executor - frames, the storyboard, the cast, and the 2D overlay (titles, the credits roll,
@@ -41,7 +49,8 @@ The application specification is `SPEC.md`.
 - `lib/elements.js` - element model rendering
 - `lib/style.js` - the shared colors and fonts
 
-Each module's unit tests are in `test/test<Module>.js`. The shared mocks are in `test/mocks.js`: WebGL, the 2D
+Each module's unit tests are in `test/test<Module>.js`, and each movie's are in its own `test/` directory
+(`movies/<movie>/test/`). The shared mocks are in `test/mocks.js`: WebGL, the 2D
 canvas, Web Audio, Worker, WebXR, and a jsdom window with all of them installed, and the stage's layout and
 `ResizeObserver`.
 

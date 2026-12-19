@@ -26,8 +26,9 @@ export const farPlane = 20000;
 
 
 /**
- * The radial gradients of glows, suns, and screen overlays - each stop's offset (0 to 1), [r, g, b] color, and
- * opacity
+ * The radial gradients of glows, suns, and screen overlays, by name - each stop's offset (0 to 1), [r, g, b] color, and
+ * opacity. A glow's or a sun's gradient is a name, or a movie's own stops (keep them in a constant - each array's
+ * texture is made once).
  *
  * @type {Object}
  */
@@ -476,12 +477,8 @@ export class Renderer {
         this.quadBuffer = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
-        this.gradientTextures = {};
-        for (const [name, stops] of Object.entries(gradients)) {
-            this.gradientTextures[name] = textureNew(gl);
-            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gradientSize, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, gradientPixels(stops));
-        }
+        this.gradientTextures = Object.fromEntries(Object.entries(gradients).map(([name, stops]) => [name, gradientTexture(gl, stops)]));
+        this.stopsTextures = new WeakMap();
         this.imageTextures = new Map();
         this.panelImage = null;
         this.anisotropic = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -524,7 +521,8 @@ export class Renderer {
 
             // The disc's radius has the apparent size of a sphere of the glow's radius
             const radius = glow.radius * centerDistance / Math.sqrt(Math.max(distance * distance - glow.radius * glow.radius, 1));
-            blended.push({'type': 'glow', 'item': {center, radius, 'gradient': glow.gradient}, 'depth': centerDistance});
+            const item = {center, radius, 'gradient': glow.gradient, 'opacity': glow.opacity};
+            blended.push({'type': 'glow', item, 'depth': centerDistance});
         }
         for (const path of scene.paths) {
             const points = path.offset !== 0 ?
@@ -560,7 +558,7 @@ export class Renderer {
             }
             this.drawStars(scene.stars, skyProjection, pixelScale);
             for (const sun of scene.suns) {
-                const glow = this.gradientTextures[sun.glow];
+                const glow = this.gradientTexture(sun.glow);
                 this.drawSprite(skyProjection, sun.direction, axes, Math.tan(sun.radius), glow, [1, 1, 1, 1], false);
                 const core = [...sun.core.map((value) => value / 255), 1];
                 this.drawSprite(skyProjection, sun.direction, axes, Math.tan(sun.coreRadius), this.gradientTextures.disc, core, false);
@@ -584,8 +582,9 @@ export class Renderer {
                     this.drawMesh(item, ['blend', 'blendDouble'], viewProjection, scene.light, eye);
                     gl.disable(gl.POLYGON_OFFSET_FILL);
                 } else if (type === 'glow') {
-                    const texture = this.gradientTextures[item.gradient];
-                    this.drawSprite(viewProjection, item.center, axes, item.radius, texture, [1, 1, 1, 1], false);
+                    const texture = this.gradientTexture(item.gradient);
+                    const {opacity} = item;
+                    this.drawSprite(viewProjection, item.center, axes, item.radius, texture, [opacity, opacity, opacity, opacity], false);
                 } else {
                     this.drawPath(item.path, item.data, viewProjection, view, pixelScale, eye);
                 }
@@ -750,6 +749,19 @@ export class Renderer {
         this.drawSprite(viewProjection, center, axes, size, image.texture, [1, 1, 1, 1], true, aspect);
     }
 
+
+    // Get a gradient's texture - a named gradient's, or its stops', created on first use
+    gradientTexture(gradient) {
+        if (typeof gradient === 'string') {
+            return this.gradientTextures[gradient];
+        }
+        let texture = this.stopsTextures.get(gradient);
+        if (texture === undefined) {
+            texture = gradientTexture(this.gl, gradient);
+            this.stopsTextures.set(gradient, texture);
+        }
+        return texture;
+    }
 
     // Get a surface image's texture, created on first use
     surfaceImage(image) {
@@ -921,6 +933,15 @@ function disableAttributes(gl, program) {
     for (const location of Object.values(program.attributes)) {
         gl.disableVertexAttribArray(location);
     }
+}
+
+
+// Create a gradient's texture from its stops
+function gradientTexture(gl, stops) {
+    const texture = textureNew(gl);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gradientSize, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, gradientPixels(stops));
+    return texture;
 }
 
 

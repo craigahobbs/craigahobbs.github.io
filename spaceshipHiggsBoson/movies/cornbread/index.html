@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <title>Cornbread</title>
+        <meta charset="utf-8">
+        <meta name="description" content="A music video for Plunk Originals' album &quot;Cornbread: An Outer Space Odyssey&quot;">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="icon" href="icon.svg" type="image/svg+xml">
+        <link rel="icon" href="icon-48.png" type="image/png" sizes="48x48">
+        <link rel="apple-touch-icon" href="icon-180.png">
+        <link rel="manifest" href="manifest.webmanifest">
+        <meta name="theme-color" content="#1c0e34">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black">
+        <meta name="apple-mobile-web-app-title" content="Cornbread">
+        <meta property="og:type" content="website">
+        <meta property="og:title" content="Cornbread - An Outer Space Odyssey">
+        <meta property="og:description" content="A music video for Plunk Originals' album &quot;Cornbread: An Outer Space Odyssey&quot;">
+        <meta property="og:url" content="https://craigahobbs.github.io/spaceshipHiggsBoson/movies/cornbread/">
+        <meta property="og:image" content="https://craigahobbs.github.io/spaceshipHiggsBoson/movies/cornbread/icon-512.png">
+        <meta property="og:image:width" content="512">
+        <meta property="og:image:height" content="512">
+        <meta property="og:image:alt" content="A golden loaf of cornbread on a dinner table, before a red planet and a comet">
+        <meta name="twitter:card" content="summary">
+        <script type="importmap">
+            {
+                "imports": {
+                    "bare-script/": "../../vendor/bare-script/",
+                    "picosong/": "../../vendor/picosong/",
+                    "picovox/": "../../vendor/picovox/"
+                }
+            }
+        </script>
+        <link rel="stylesheet" href="../../lib/app.css">
+    </head>
+    <body>
+        <script type="module">
+            import {App} from '../../lib/app.js';
+            import {movie} from './movie.js';
+            new App(window, movie).main();
+        </script>
+    </body>
+</html>

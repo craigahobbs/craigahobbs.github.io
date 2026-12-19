@@ -42,7 +42,7 @@ import {
 import {
     cameraToWorld, sceneAddGlow, sceneAddLabel, sceneAddMesh, sceneAddPath, sceneAddPoint, sceneAddSun, sceneNew
 } from './scene.js';
-import {cinemaCast, cinemaMusic, cinemaReel, cinemaSceneIndex} from './cinema.js';
+import {cinemaCast, cinemaMusic, cinemaReel, cinemaSceneIndex, cinemaVoiceActorName} from './cinema.js';
 import {
     deg, facingMatrix, matApply, matMul, matRotX, matRotY, matRotZ, matScale, vecAdd, vecLength, vecNormalize, vecScale,
     vecSub
@@ -914,24 +914,6 @@ export const filmBilling = {
 
 
 /**
- * A voice actor's name - PicoVox's "male" and "female" voices are John and Mary, and a speaker without a voice actor
- * has the default voice, John's
- *
- * @param {?string} actor - The voice actor, or null for the default voice
- * @returns {string}
- */
-export function voiceActorName(actor) {
-    const voice = actor ?? 'male';
-    if (voice === 'male') {
-        return 'John';
-    } else if (voice === 'female') {
-        return 'Mary';
-    }
-    return voice[0].toUpperCase() + voice.slice(1);
-}
-
-
-/**
  * The film's end credits - the end titles' roll: its cast and its voices, in order of appearance, its score (each
  * scene's music cue), and the tools that made it
  *
@@ -944,7 +926,7 @@ export function filmCredits() {
         ...cast.actors.map((actor) => `${filmBilling[actor.name].role} | ${filmBilling[actor.name].name}`),
         '',
         'Voices',
-        ...cast.voices.map((voice) => `${voice.speaker} | ${voiceActorName(voice.actor)}`),
+        ...cast.voices.map((voice) => `${voice.speaker} | ${cinemaVoiceActorName(voice.actor)}`),
         '',
         'Music',
         ...cinemaMusic(reel, -1, reel.duration).map(
@@ -964,18 +946,6 @@ export function filmCredits() {
 
 // The film's end credits
 const credits = filmCredits();
-
-
-/**
- * Format a film time as minutes and seconds (e.g. "2:05")
- *
- * @param {number} seconds - The time, in seconds
- * @returns {string}
- */
-export function filmTime(seconds) {
-    const wholeSeconds = Math.floor(seconds);
-    return `${Math.floor(wholeSeconds / 60)}:${String(wholeSeconds % 60).padStart(2, '0')}`;
-}
 
 
 /**
@@ -1467,35 +1437,3 @@ export function filmTelemetry(frame) {
     return '';
 }
 
-
-/** The film's heads-up display's height - the top letterbox bar's - in pixels */
-export const filmLetterboxTop = 44;
-
-
-/**
- * The film's heads-up display's text - the chapter, and the telemetry (empty when there's none)
- *
- * @param {module:lib/cinema~Frame} frame - The frame
- * @returns {Object} The "chapter" and "telemetry" text
- */
-export function filmHud(frame) {
-    return {'chapter': `${frame.sceneIndex + 1} / ${reel.scenes.length} · ${frame.sceneTitle}`, 'telemetry': filmTelemetry(frame)};
-}
-
-
-/**
- * The film time of the start of the next (direction > 0) or previous chapter - previous goes to the start of the
- * scene, or to the previous scene when near its start; next goes to the next scene, or to the end
- *
- * @param {number} time - The film time, in seconds
- * @param {number} direction - The direction - -1 or 1
- * @returns {number}
- */
-export function filmChapterTime(time, direction) {
-    let index = cinemaSceneIndex(reel, time);
-    if (direction < 0) {
-        index = time - reel.scenes[index].start < 2 && index > 0 ? index - 1 : index;
-        return reel.scenes[index].start;
-    }
-    return index < reel.scenes.length - 1 ? reel.scenes[index + 1].start : reel.duration;
-}

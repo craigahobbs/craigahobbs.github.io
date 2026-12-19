@@ -37,6 +37,18 @@ The application's pages:
 - **Viewer** - the ship in 3D, with its components labeled and its drive's specifications
 - **About** - the ship's design, the physics of its drive, and its mission
 
+The movie player plays any movie, and other movies are under `movies/`, each in its own directory, with its own page.
+`movies/SKILL.md` is a skill that teaches an AI how to make a movie the player plays. The first is
+`movies/cornbread/` - a music video for the Plunk Originals album "Cornbread", with a lead-in and a lead-out: the Space
+Patrol's flagship broadcasts to the cadets, their saucers join it and fly in formations that change with the music
+(around the flagship, and around and back from the scenery), and they bring home the cornbread for the feast. The
+flagship is detailed, with the cornbread loaf's emblem on its tail fin and wings, and it sways gently with the music,
+like a waltz. Between the songs there's a breath: each song's last chord rings out as its picture fades, and then the
+next song begins.
+
+When a movie starts or moves to a time mid-way through a music cue (a reload, or a seek), its music starts within a
+moment - the player renders the cue from the start of its form's section that the time is in, not from the cue's start.
+
 The 3D renderer adjusts its detail to the machine's measured performance - it tries each higher detail level while
 frames are fast, and it drops a level only when frames stay slow (not for a one-time hitch). The status shows the
 frame rate at every detail setting.
@@ -45,7 +57,7 @@ frame rate at every detail setting.
 
 - Read `CLAUDE.md` and the javascript-build skill.
 - The application is JavaScript ES modules in `lib/`, run by `index.html` with an import map that points the packages
-  at `vendor/`. The runtime dependencies are bare-script, picosong, and picovox - add no others.
+  at `vendor/`. A movie under `movies/` shares the player's modules, packages, Makefile, and coverage check. The runtime dependencies are bare-script, picosong, and picovox - add no others.
 - Write unit tests in `test/` with 100% coverage - a render test per page state, a test for each named handler, and a
   callback-binding test for each control.
 - Run `make commit` and fix every test failure and lint warning until it passes.

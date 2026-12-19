@@ -202,7 +202,11 @@ test('sceneAddPath', () => {
 test('sceneAddGlow', () => {
     const scene = sceneNew({'eye': [0, 0, 0], 'target': [0, 0, 10], 'lens': 1}, [0, 1, 0]);
     sceneAddGlow(scene, [1, 2, 3], 5, 'engine', -0.5);
-    assert.deepEqual(scene.glows, [{'center': [1, 2, 3], 'radius': 5, 'gradient': 'engine', 'offset': -0.5}]);
+    sceneAddGlow(scene, [3, 2, 1], 2, 'haze', 0, 0.25);
+    assert.deepEqual(scene.glows, [
+        {'center': [1, 2, 3], 'radius': 5, 'gradient': 'engine', 'offset': -0.5, 'opacity': 1},
+        {'center': [3, 2, 1], 'radius': 2, 'gradient': 'haze', 'offset': 0, 'opacity': 0.25}
+    ]);
 });
 
 

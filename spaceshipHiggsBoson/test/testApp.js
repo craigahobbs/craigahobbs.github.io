@@ -2,8 +2,8 @@
 // https://github.com/craigahobbs/craigahobbs.github.io/blob/main/LICENSE
 
 import {
-    App, appPages, appTitle, drawPrompt, hashParams, headerElements, perfNew, playbackDefault, qualityAdapt, qualitySettings,
-    qualityStart, settingsDefault, storageLoad, videoKeys, viewerHud, viewerKeys
+    App, appPages, drawPrompt, hashParams, headerElements, perfNew, playbackDefault, qualityAdapt, qualitySettings, qualityStart,
+    settingsDefault, storageLoad, videoKeys, viewerKeys
 } from '../lib/app.js';
 import {accentColor, fontFamily, textColor} from '../lib/style.js';
 import {filmCredits, filmScene, reel} from '../lib/film.js';
@@ -11,6 +11,7 @@ import {mockContext2D, windowNew} from './mocks.js';
 import {strict as assert} from 'node:assert';
 import {setImmediate} from 'node:timers';
 import {shipName} from '../lib/physics.js';
+import {spaceshipMovie} from '../lib/spaceship.js';
 import test from 'node:test';
 
 
@@ -52,7 +53,7 @@ const titleTexts = ['SPACESHIP HIGGS-BOSON', 'THE VOYAGE OF THE ISV SCALAR DAWN'
 
 // Start the application in a window
 async function appMain(window) {
-    const app = new App(window);
+    const app = new App(window, spaceshipMovie);
     await app.main();
     return app;
 }
@@ -337,7 +338,7 @@ test('qualityAdapt, fixed', () => {
 test('App', () => {
     const window = windowNew();
     window.localStorage.setItem(settingsKey, JSON.stringify({'sound': false, 'captions': true, 'quality': 7}));
-    const app = new App(window);
+    const app = new App(window, spaceshipMovie);
     assert.equal(app.page, null);
     assert.deepEqual(app.settings, {...settingsDefault, 'sound': false, 'captions': true});
     assert.equal(app.player.sound, false);
@@ -355,7 +356,7 @@ test('App', () => {
 test('App, volume', () => {
     const window = windowNew();
     window.localStorage.setItem(settingsKey, JSON.stringify({'volume': 0.4}));
-    const app = new App(window);
+    const app = new App(window, spaceshipMovie);
     assert.equal(app.output.volume, 0.4);
 });
 
@@ -363,7 +364,7 @@ test('App, volume', () => {
 test('App.main', async () => {
     const window = windowNew('#page=video&quality=low', true);
     const app = await appMain(window);
-    assert.equal(window.document.title, appTitle);
+    assert.equal(window.document.title, 'Spaceship Higgs-Boson');
     assert.equal(app.isVRSupported, true);
     assert.equal(app.page, 'video');
     assert.deepEqual(controlLabels(window), [...videoLabels, 'Enter VR', 'Full screen']);
@@ -872,6 +873,28 @@ test('App.drawVideo', async () => {
     assert.deepEqual(ctx.calls.slice(0, 2), [['setTransform', 2, 0, 0, 2, 0, 0], ['clearRect', 0, 0, 2048, 1448]]);
     assert.deepEqual(overlayTexts(app), titleTexts);
     assert.deepEqual(hudTexts(app), ['1 / 11 · Title', '', 'Detail: Low · Paused']);
+});
+
+
+test('App.drawVideo, without telemetry', async () => {
+    // A movie without telemetry, a viewer, or an about page - its playback state is its own
+    const window = windowNew('#page=video&quality=low');
+    window.sessionStorage.setItem('other-video', JSON.stringify({'time': 100, 'playing': false}));
+    const movie = {...spaceshipMovie, 'name': 'other', 'telemetryFn': null, 'viewer': null, 'aboutFn': null};
+    const app = new App(window, movie);
+    await app.main();
+    window.flushFrames(1000);
+    assert.deepEqual(hudTexts(app), ['4 / 11 · Outbound', '', 'Detail: Low · Paused']);
+    assert.deepEqual([...window.document.querySelectorAll('header a')].map((link) => link.textContent), ['Storyboard', 'Cast']);
+    app.player.seek(101);
+    app.save();
+    assert.equal(window.sessionStorage.getItem('other-video'), JSON.stringify({'time': 101, 'playing': false}));
+    assert.equal(window.sessionStorage.getItem(videoKey), null);
+
+    // Its viewer and about pages are unknown
+    window.location.hash = '#page=viewer';
+    app.render();
+    assert.equal(window.document.getElementById('page').textContent, 'Error: Unknown page "viewer"');
 });
 
 
@@ -1808,8 +1831,20 @@ test('App.onPointerCancel', async () => {
 });
 
 
+test('appPages', () => {
+    // The spaceship's pages - with its viewer and about pages
+    assert.deepEqual(appPages(spaceshipMovie).map(({name, title}) => `${name}: ${title}`), [
+        'video: Video', 'storyboard: Storyboard', 'cast: Cast', 'viewer: Viewer', 'about: About'
+    ]);
+
+    // A movie without a viewer or an about page
+    assert.deepEqual(appPages({...spaceshipMovie, 'viewer': null, 'aboutFn': null}).map(({name}) => name), ['video', 'storyboard', 'cast']);
+});
+
+
 test('headerElements', () => {
-    assert.deepEqual(headerElements('cast'), {'html': 'header', 'elem': [
+    const pages = appPages(spaceshipMovie);
+    assert.deepEqual(headerElements('Spaceship Higgs-Boson', pages, 'cast'), {'html': 'header', 'elem': [
         {'html': 'b', 'elem': {'text': 'Spaceship Higgs-Boson'}},
         [
             {'html': 'a', 'attr': {'href': '#page=video'}, 'elem': {'text': 'Video'}},
@@ -1819,8 +1854,8 @@ test('headerElements', () => {
             {'html': 'a', 'attr': {'href': '#page=about'}, 'elem': {'text': 'About'}}
         ]
     ]});
-    assert.equal(headerElements('bogus').elem[1].length, appPages.length);
-    assert.ok(headerElements('bogus').elem[1].every((element) => element.html === 'a'));
+    assert.equal(headerElements('Title', pages, 'bogus').elem[1].length, pages.length);
+    assert.ok(headerElements('Title', pages, 'bogus').elem[1].every((element) => element.html === 'a'));
 });
 
 
@@ -1837,26 +1872,4 @@ test('drawPrompt', () => {
     assert.equal(ctx.strokeStyle, accentColor);
     assert.equal(ctx.lineWidth, 1.5);
     assert.deepEqual(ctx.fills, [['Click to play', textColor, `bold 24px ${fontFamily}`, 'center']]);
-});
-
-
-test('viewerHud', () => {
-    // Wide screens - the specifications panel is top-right, and the keyboard help shows
-    const ctx = mockContext2D();
-    viewerHud(ctx, true, 1000, 500, 'Detail: Low');
-    assert.deepEqual(ctx.calls.filter(([name]) => name === 'roundRect'), [['roundRect', 682, 18, 300, 162, 8]]);
-    assert.deepEqual(ctx.fills.map(([text]) => text), [...viewerSpecs, 'Detail: Low', viewerKeysHelp]);
-    assert.deepEqual(ctx.calls.filter(([name]) => name === 'fillText').slice(-2), [
-        ['fillText', 'Detail: Low', 982, 500],
-        ['fillText', viewerKeysHelp, 18, 500]
-    ]);
-});
-
-
-test('viewerHud, narrow', () => {
-    // Narrow screens - the specifications panel is top-left, and there's no keyboard help
-    const ctx = mockContext2D();
-    viewerHud(ctx, false, 320, 400, 'Detail: Low');
-    assert.deepEqual(ctx.calls.filter(([name]) => name === 'roundRect'), [['roundRect', 18, 18, 284, 162, 8]]);
-    assert.deepEqual(ctx.fills.map(([text]) => text), [...viewerSpecs.slice(0, -1), 'Off', 'Detail: Low']);
 });

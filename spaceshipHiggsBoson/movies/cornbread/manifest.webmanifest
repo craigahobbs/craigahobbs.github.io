@@ -1,0 +1,15 @@
+{
+    "name": "Cornbread - An Outer Space Odyssey",
+    "short_name": "Cornbread",
+    "description": "A music video for Plunk Originals' album \"Cornbread: An Outer Space Odyssey\"",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "any",
+    "background_color": "#1c0e34",
+    "theme_color": "#1c0e34",
+    "icons": [
+        {"src": "icon-180.png", "sizes": "180x180", "type": "image/png"},
+        {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+    ]
+}

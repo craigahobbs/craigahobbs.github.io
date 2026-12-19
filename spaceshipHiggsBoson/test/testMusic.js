@@ -9,7 +9,7 @@ import {strict as assert} from 'node:assert';
 import test from 'node:test';
 
 
-// A tiny score - two cues of a bar each
+// A tiny score - two cues of a bar each, and a cue of three bars, each its own section
 function cueSong(name, note) {
     return parseSongMarkdown(`\
 # Song: ${name}
@@ -29,7 +29,42 @@ lead: ${note} - - - . . . .
 part
 `, {'validate': false}).song;
 }
-const score = {'one': cueSong('One', 'C4'), 'two': cueSong('Two', 'G4')};
+const score = {
+    'one': cueSong('One', 'C4'),
+    'two': cueSong('Two', 'G4'),
+    'three': parseSongMarkdown(`\
+# Song: Three
+genre: Cinematic
+bpm: 120
+beatsPerBar: 4
+stepsPerBeat: 2
+
+## Voices
+lead: piano 0.5
+
+## first
+chords: C
+lead: C4 - - - . . . .
+
+## second
+chords: F
+lead: F4 - - - . . . .
+
+## Form
+first
+second
+first
+`, {'validate': false}).song
+};
+
+
+// A cue's audio, rendered - silence, so many seconds of it
+function silence(seconds) {
+    const audio = new SongAudio(44100 * seconds);
+    audio.add([new Float32Array(44100 * seconds), new Float32Array(44100 * seconds)]);
+    audio.end();
+    return audio;
+}
 
 
 // Create the music, in an audio output that's started - its cues' audio is a second of silence (there's no Web Audio to
@@ -38,11 +73,8 @@ function musicNew() {
     const output = new Output({'AudioContext': MockAudioContext});
     output.start();
     const music = new Music(output, score);
-    for (const cue of Object.keys(score)) {
-        const audio = new SongAudio(44100);
-        audio.add([new Float32Array(44100), new Float32Array(44100)]);
-        audio.end();
-        music.audios.set(cue, audio);
+    for (const cue of ['one', 'two']) {
+        music.audios.set(cue, {'audio': silence(1), 'start': 0});
     }
     return music;
 }
@@ -69,7 +101,7 @@ test('Music', () => {
 test('Music.load', async () => {
     const output = new Output({'AudioContext': MockAudioContext});
     const music = new Music(output, score);
-    assert.deepEqual(await music.load(), [undefined, undefined]);
+    assert.deepEqual(await music.load(), [undefined, undefined, undefined]);
 });
 
 
@@ -96,7 +128,40 @@ test('Music.play', (testContext) => {
     music.play('one', 0, 4);
     assert.equal(music.playing.playback.audio, playback.audio);
     assert.deepEqual([...music.audios.keys()], ['one', 'two']);
-    assert.notEqual(music.audios.get('two'), playback.audio);
+    assert.notEqual(music.audios.get('two').audio, playback.audio);
+});
+
+
+test('Music.play, mid-way', (testContext) => {
+    testContext.mock.timers.enable({'apis': ['setTimeout']});
+    const output = new Output({'AudioContext': MockAudioContext});
+    output.start();
+    const music = new Music(output, score);
+
+    // Played from mid-way, a cue is rendered from the start of the form's section the time is in
+    music.play('three', 4.5, 1);
+    const fromThird = music.playing.playback;
+    assert.equal(fromThird.offset, 0.5);
+    assert.equal(fromThird.audio.length, renderLength({...score.three, 'form': score.three.form.slice(2)}));
+    assert.equal(music.audios.get('three').start, 4);
+
+    // Played from later in the section, the rendering is played again
+    music.play('three', 5, 2);
+    assert.equal(music.playing.playback.audio, fromThird.audio);
+    assert.equal(music.playing.playback.offset, 1);
+
+    // Played from an earlier section, it's rendered from that section - and the kept rendering stops
+    music.play('three', 2.5, 3);
+    assert.equal(music.playing.playback.offset, 0.5);
+    assert.notEqual(music.playing.playback.audio, fromThird.audio);
+    assert.equal(music.audios.get('three').start, 2);
+    assert.equal(fromThird.audio.error.message, 'The song is not rendered');
+
+    // A rendering from the start that's rendered past a section's start plays from it
+    music.audios.set('three', {'audio': silence(6), 'start': 0});
+    music.play('three', 4.5, 4);
+    assert.equal(music.playing.playback.offset, 4.5);
+    assert.equal(music.playing.playback.audio, music.audios.get('three').audio);
 });
 
 
