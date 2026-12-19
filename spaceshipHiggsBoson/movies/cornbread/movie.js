@@ -801,23 +801,24 @@ export const film = {
                         'type': 'path', 'smooth': true,
                         'marks': [
                             {'at': 0, 'position': [-260, 30, -60]},
-                            {'at': 22, 'position': [-70, 12, -24]},
-                            {'at': 27, 'position': [-34, 7, -14]},
-                            {'at': 29, 'position': [-20, 6, -14]},
-                            {'at': 30.8, 'position': [-6, 6, -14]},
-                            {'at': 32, 'position': [8, 6, -14]},
-                            {'at': 120, 'position': [8.5, 6, -14]},
-                            {'at': 121.5, 'position': [14, 6, -14]},
-                            {'at': 122.5, 'position': [20, 6, -14]},
+                            {'at': 22, 'position': [-70, 13, -24]},
+                            {'at': 27, 'position': [-34, 9.5, -14]},
+                            {'at': 29, 'position': [-20, 9, -14]},
+                            {'at': 30.8, 'position': [-6, 9, -14]},
+                            {'at': 32, 'position': [8, 9, -14]},
+                            {'at': 120, 'position': [8.5, 9, -14]},
+                            {'at': 121.5, 'position': [14, 9, -14]},
+                            {'at': 122.5, 'position': [20, 9, -14]},
+                            {'at': 123.4, 'position': [30, 10.5, -16]},
                             {'at': 126.6, 'position': [150, 60, -70]},
                             {'at': 132.6, 'position': [290, 85, -190]},
                             {'at': 138.6, 'position': [30, 45, -290]},
                             {'at': 143.1, 'position': [-52, 26, -40]},
                             {'at': 144.35, 'position': [-40.3, 14, -16]},
-                            {'at': 145.6, 'position': [-12, 7, -14]},
-                            {'at': 146.6, 'position': [2, 6.2, -14]},
-                            {'at': 147.6, 'position': [8, 6, -14]},
-                            {'at': 149.6, 'position': [8.5, 6, -14]}
+                            {'at': 145.6, 'position': [-12, 9.5, -14]},
+                            {'at': 146.6, 'position': [2, 9.1, -14]},
+                            {'at': 147.6, 'position': [8, 9, -14]},
+                            {'at': 149.6, 'position': [8.5, 9, -14]}
                         ]
                     },
                     'beats': [{'at': 168, 'name': 'cheer'}]
@@ -852,7 +853,7 @@ export const film = {
                 {'name': 'loaf', 'blocking': {'type': 'mark', 'position': [0, 0.02, 0]}},
                 {'name': 'flagship', 'blocking': {'type': 'mark', 'position': [0.3, 30, 0]}, 'beats': [{'at': 0, 'name': 'beam'}]},
                 {
-                    'name': 'cadets', 'blocking': {'type': 'mark', 'position': [8.5, 6, -14]},
+                    'name': 'cadets', 'blocking': {'type': 'mark', 'position': [8.5, 9, -14]},
                     'beats': [{'at': 0, 'name': 'cheer'}]
                 }
             ],

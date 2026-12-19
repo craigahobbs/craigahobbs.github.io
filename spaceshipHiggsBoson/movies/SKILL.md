@@ -378,9 +378,14 @@ the hero.
   eight) - keyed at bars (see `movies/cornbread/formations.js`). Blend from one to the next over a bar or two with a
   smootherstep (`6t^5 - 15t^4 + 10t^3`), so the speed and the acceleration change smoothly, and stagger the members'
   blends a little, so they peel off one after another. A blend's straight way from one pattern to the next often cuts
-  through the hero craft, or another member: swoop each member up as it blends, each to its own height, clear of the
-  hero's tallest part. Keep each member's facing steady across patterns (the leader's way, or the hero's) and blend
-  it, so that none turns about in a blend. Change the formation every 4 to 8 bars, and range wide - ahead of the
+  through the hero craft, another member, or the scenery: swoop each member over or under as it blends, each to its
+  own height (a key's `swoop`). Choose a blend's swoops with a search - simulate the blend, and adjust one member's
+  height at a time until it's clear - and test every frame of every scene for collisions (see `collisions` in
+  `movies/cornbread/test/testFormations.js`: members against each other, the hero's posed mesh, the scenery's box,
+  and the camera). Two members that swap their vertical order while they're close side by side can't be cleared by
+  swooping: lead into a stacked pattern (a ladder) from a spread one (a V), so that they arrive in order. Keep each
+  member's facing steady across patterns (the leader's way, or the hero's) and blend it, so that none turns about in
+  a blend. Change the formation every 4 to 8 bars, and range wide - ahead of the
   subject, behind, and around the scenery - but keep it clear of the shots' cameras.
 
 

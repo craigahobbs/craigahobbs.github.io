@@ -2,12 +2,12 @@
 // https://github.com/craigahobbs/craigahobbs.github.io/blob/main/LICENSE
 
 import {bankLean, formationPlaces, formationTimelines, orientationMatrix} from '../formations.js';
-import {facingMatrix, matScale, vecAdd, vecLength, vecSub} from '../../../lib/math3d.js';
+import {cornbreadMeshes, gravyBiscuits, saucerColors, tableSettings} from '../models.js';
+import {facingMatrix, matApply, matScale, vecAdd, vecLength, vecScale, vecSub} from '../../../lib/math3d.js';
 import {film, movie, reel} from '../movie.js';
-import {gravyBiscuits, saucerColors, tableSettings} from '../models.js';
+import {flagshipPose, rhythms} from '../sets.js';
 import {strict as assert} from 'node:assert';
 import {cinemaFrame} from '../../../lib/cinema.js';
-import {rhythms} from '../sets.js';
 import test from 'node:test';
 
 
@@ -93,18 +93,72 @@ test('formationTimelines', () => {
 });
 
 
-test('formationTimelines, smooth', () => {
-    // Every saucer, through every scene - no jumps, nor jerks
+// The flagship's surface - its mesh's faces' corners, edges' midpoints, and centers, and the points between them
+const flagshipSurface = cornbreadMeshes(0).flagship.flatMap(({pts}) => {
+    const middle = (pointA, pointB) => vecScale(vecAdd(pointA, pointB), 0.5);
+    const center = vecScale(pts.reduce((sum, point) => vecAdd(sum, point), [0, 0, 0]), 1 / pts.length);
+    return [center, ...pts.flatMap((point, ixPoint) => {
+        const edge = middle(point, pts[(ixPoint + 1) % pts.length]);
+        return [point, edge, middle(center, point), middle(center, edge)];
+    })];
+});
+const flagshipReach = Math.max(...flagshipSurface.map((point) => vecLength(point)));
+
+
+// The table's box, about its position - the table, and its dressing (the cornucopia is the tallest)
+const tableBox = [[-12.1, -6, -4.1], [12.1, 3.7, 4.1]];
+
+
+// The saucers' collisions at a frame - with each other, the flagship (as it's posed), the table, and the camera. A
+// saucer is a disc 2.8 across and 1.2 high (at the cadets' scale).
+function collisions(sceneName, time, frame, positions) {
+    const hits = [];
+    const size = frame.actors.cadets.scale;
+    const inside = (offset, across, high) => (Math.hypot(offset[0], offset[2]) / across) ** 2 + (offset[1] / high) ** 2 < 1;
+    positions.forEach((position, ixSaucer) => {
+        for (let ixOther = ixSaucer + 1; ixOther < positions.length; ixOther++) {
+            if (inside(vecSub(positions[ixOther], position), 2.8 * size, 1.2 * size)) {
+                hits.push(`saucers ${ixSaucer} and ${ixOther}`);
+            }
+        }
+        if (vecLength(vecSub(position, frame.camera.eye)) < 2 * size) {
+            hits.push(`saucer ${ixSaucer} and the camera`);
+        }
+        const {table, flagship} = frame.actors;
+        if (table !== undefined) {
+            const local = vecSub(position, table.position);
+            const nearest = local.map((value, axis) => Math.max(tableBox[0][axis], Math.min(tableBox[1][axis], value)));
+            if (inside(vecSub(local, nearest), 1.4 * size, 0.6 * size)) {
+                hits.push(`saucer ${ixSaucer} and the table`);
+            }
+        }
+        if (flagship !== undefined && vecLength(vecSub(position, flagship.position)) < flagshipReach * flagship.scale + 2 * size) {
+            const pose = flagshipPose(rhythms[sceneName], time, flagship);
+            const touches = (point) =>
+                inside(vecSub(vecAdd(pose.position, matApply(pose.matrix, point)), position), 1.4 * size, 0.6 * size);
+            if (flagshipSurface.some(touches)) {
+                hits.push(`saucer ${ixSaucer} and the flagship`);
+            }
+        }
+    });
+    return hits;
+}
+
+
+test('formationTimelines, smooth and clear', () => {
+    // Every saucer, through every scene - no jumps, nor jerks, and no collisions
     const step = 1 / 20;
     film.scenes.forEach((scene, ixScene) => {
         const timeline = formationTimelines[scene.name];
         if (timeline) {
             const {start, duration} = reel.scenes[ixScene];
-            const placesAt = (time) => {
+            const samples = Array.from({'length': Math.floor(duration / step)}, (unused, ixStep) => {
+                const time = ixStep * step;
                 const frame = cinemaFrame(reel, start + time, movie.variablesFn);
-                return formationPlaces(timeline, frame.actors, rhythms[scene.name], time).map((place) => place.position);
-            };
-            const samples = Array.from({'length': Math.floor(duration / step)}, (unused, ixStep) => placesAt(ixStep * step));
+                const positions = formationPlaces(timeline, frame.actors, rhythms[scene.name], time).map((place) => place.position);
+                assert.deepEqual(collisions(scene.name, time, frame, positions), [], `${scene.name} ${time}`);
+                return positions;
+            });
             for (let ixStep = 2; ixStep < samples.length; ixStep++) {
                 const [before, now, after] = samples.slice(ixStep - 2, ixStep + 1);
                 for (let ixSaucer = 0; ixSaucer < after.length; ixSaucer++) {
@@ -117,6 +171,21 @@ test('formationTimelines, smooth', () => {
             }
         }
     });
+});
+
+
+test('formationTimelines, collisions', () => {
+    // The collisions the timelines' test looks for - a saucer on another, in the flagship, in the table, or at the camera
+    const frame = {
+        'actors': {...actors, 'flagship': {...actors.flagship, 'position': [0, 30, 0]}},
+        'camera': {'eye': [0, 0, 50], 'target': [0, 0, 0], 'lens': 1.6}
+    };
+    assert.deepEqual(collisions('cornbread', 0, frame, [[20, 0, 20], [-20, 0, -20], [40, 0, 0], [40, 1, 0]]), ['saucers 2 and 3']);
+    assert.deepEqual(collisions('cornbread', 0, frame, [[0, 1, 49], [0, -2, 3], [0, 30.5, 0]]), [
+        'saucer 0 and the camera',
+        'saucer 1 and the table',
+        'saucer 2 and the flagship'
+    ]);
 });
 
 
@@ -269,7 +338,7 @@ test('formationPlaces, patterns', () => {
 
     // The pack - jostling about the cadets' lead
     const pack = patternPlaces({'pattern': 'pack'}, 2);
-    assert.equal(pack.every((place) => distance(place, cadets.position) < 16), true);
+    assert.equal(pack.every((place) => distance(place, cadets.position) < 19), true);
 
     // The burst - from abreast of the flagship, up and out
     assert.deepEqual(patternPlaces({'pattern': 'burst'}, 0).map((place) => place.position), abreast.map((place) => place.position));

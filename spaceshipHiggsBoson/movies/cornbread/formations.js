@@ -6,10 +6,10 @@
  *
  * A pattern places each saucer about the cadets' lead (their actor), about the flagship, or about a point in the world
  * (the table, or a sortie around the scenery and back). The saucers blend from one pattern to the next over a bar or
- * more - eased in and out (a smootherstep, so that neither their speeds nor their accelerations jump), swooping up over
- * the flagship as they go - and may peel off one after another. Each saucer faces the cadets' way, or the flagship's (or
- * at the table, the table), so that none turns about as it blends, and leans into its turns. When the cadets cheer,
- * they hop on the snare.
+ * more - eased in and out (a smootherstep, so that neither their speeds nor their accelerations jump), swooping over
+ * or under the flagship and each other as they go - and may peel off one after another. Each saucer faces the cadets'
+ * way, or the flagship's (or at the table, the table), so that none turns about as it blends, and leans into its turns.
+ * When the cadets cheer, they hop on the snare.
  *
  * @module movies/cornbread/formations
  */
@@ -69,8 +69,10 @@ const bankLimit = 0.6;
 /**
  * The formations' timelines, by scene - each its keys, in order: the "bar" it begins on, its "pattern", the bars it
  * "blend"s from the pattern before it over (1 by default), the seconds each saucer's blend "stagger"s after the one
- * before it (0 by default), and the pattern's arguments. A pattern on a path about an anchor (an orbit, crossing rings,
- * a rose, or a figure eight) is about a point in the world (its "center"), or about the flagship (at its "offset").
+ * before it (0 by default), the heights each saucer "swoop"s to as it blends (up, each higher than the one before, by
+ * default - a blend's swoops are chosen to keep the saucers clear of each other, the flagship, the table, and the camera),
+ * and the pattern's arguments. A pattern on a path about an anchor (an orbit, crossing rings, a rose, or a figure eight)
+ * is about a point in the world (its "center"), or about the flagship (at its "offset").
  *
  * @type {Object}
  */
@@ -81,58 +83,60 @@ export const formationTimelines = {
         {'bar': 16, 'pattern': 'crossing', 'radius': 16, 'bars': 4, 'blend': 1.5},
         {'bar': 20, 'pattern': 'abreast', 'blend': 1.5},
         {'bar': 22, 'pattern': 'orbit', 'offset': [35, 14, -30], 'radius': 8, 'bars': 1.5, 'blend': 1.5, 'stagger': 0.25},
-        {'bar': 25, 'pattern': 'echelon', 'side': 1, 'blend': 2, 'stagger': 0.25},
+        {'bar': 25, 'pattern': 'echelon', 'side': 1, 'blend': 2, 'stagger': 0.25, 'swoop': [-4.5, 9.7, 11.9, 14.1, 16.3, 18.5]},
         {'bar': 28, 'pattern': 'scissors'},
         {'bar': 30.5, 'pattern': 'rose', 'radius': 18, 'bars': 6, 'height': 6, 'blend': 1.5},
         {'bar': 34, 'pattern': 'vee', 'blend': 1.5},
-        {'bar': 40, 'pattern': 'orbit', 'radius': 22, 'bars': 6, 'blend': 2},
+        {'bar': 40, 'pattern': 'orbit', 'radius': 22, 'bars': 6, 'blend': 2, 'swoop': [6, 9.7, 11.9, 14.1, 16.3, 18.5]},
         {'bar': 44, 'pattern': 'figureEight', 'offset': [-12, 3, 0], 'blend': 2},
-        {'bar': 48, 'pattern': 'abreast'},
+        {'bar': 48, 'pattern': 'abreast', 'swoop': [6, 9.7, 11.9, 14.1, 16.3, 18.5]},
         {'bar': 52, 'pattern': 'crossing', 'radius': 20, 'bars': 3, 'tilt': 35, 'blend': 1.5},
-        {'bar': 56, 'pattern': 'corkscrew'},
+        {'bar': 56, 'pattern': 'corkscrew', 'swoop': [7.5, 15, 11.9, 12, 16.3, 18.5]},
         {'bar': 60, 'pattern': 'orbit', 'radius': 9, 'bars': 1, 'blend': 1.5},
-        {'bar': 64, 'pattern': 'diamond', 'blend': 2},
+        {'bar': 64, 'pattern': 'vee', 'blend': 2, 'swoop': [7.5, 9.7, 11.9, 14.1, 15, 18.5]},
         {'bar': 68, 'pattern': 'ladder', 'blend': 2},
         {'bar': 72, 'pattern': 'crossing', 'radius': 14, 'bars': 4, 'blend': 2},
-        {'bar': 76, 'pattern': 'braid'},
-        {'bar': 80, 'pattern': 'loops'},
-        {'bar': 84, 'pattern': 'orbit', 'offset': [-40, 18, 35], 'radius': 10, 'bars': 2, 'blend': 1.5, 'stagger': 0.3},
-        {'bar': 86.5, 'pattern': 'abreast', 'spacing': 7, 'blend': 1.5, 'stagger': 0.3},
+        {'bar': 76, 'pattern': 'braid', 'swoop': [4.5, 9.7, 11.9, 14.1, 16.3, 18.5]},
+        {'bar': 80, 'pattern': 'loops', 'swoop': [7.5, 7.5, 11.9, 14.1, 16.3, 18.5]},
+        {'bar': 84, 'pattern': 'orbit', 'offset': [-40, 18, 35], 'radius': 10, 'bars': 2, 'blend': 1.5, 'stagger': 0.3,
+            'swoop': [7.5, 9.7, 11.9, 22.5, 16.3, 18.5]},
+        {'bar': 86.5, 'pattern': 'abreast', 'spacing': 7, 'blend': 1.5, 'stagger': 0.3, 'swoop': [6, 9.7, 11.9, 14.1, 16.3, 18.5]},
         {'bar': 89, 'pattern': 'vee'}
     ],
     'cranberry': [
         {'bar': 0, 'pattern': 'vee'},
         {'bar': 6, 'pattern': 'echelon', 'side': -1, 'blend': 2},
         {'bar': 10, 'pattern': 'column', 'sway': 2},
-        {'bar': 14, 'pattern': 'crossing', 'radius': 14, 'bars': 4, 'blend': 2},
+        {'bar': 14, 'pattern': 'crossing', 'radius': 14, 'bars': 4, 'blend': 2, 'swoop': [9, 9.7, 11.9, 14.1, 16.3, 18.5]},
         {'bar': 18, 'pattern': 'vee', 'blend': 1.5},
         {'bar': 20, 'pattern': 'orbit', 'radius': 13, 'bars': 4},
         {'bar': 24, 'pattern': 'rose', 'radius': 16, 'bars': 8, 'height': 6, 'blend': 2},
         {'bar': 28, 'pattern': 'vee', 'blend': 1.5},
-        {'bar': 32, 'pattern': 'corkscrew'},
-        {'bar': 36, 'pattern': 'orbit', 'offset': [30, 12, -40], 'radius': 9, 'bars': 1.5, 'blend': 1.5, 'stagger': 0.3},
+        {'bar': 32, 'pattern': 'corkscrew', 'swoop': [7.5, 9.7, 11.9, 14.1, 18, 18.5]},
+        {'bar': 36, 'pattern': 'orbit', 'offset': [30, 12, -40], 'radius': 9, 'bars': 1.5, 'blend': 1.5, 'stagger': 0.3,
+            'swoop': [6, 9.7, 11.9, 14.1, 16.3, 18.5]},
         {'bar': 39, 'pattern': 'vee', 'blend': 1.5, 'stagger': 0.3},
         {'bar': 44, 'pattern': 'figureEight', 'offset': [-12, 3, 0], 'blend': 2},
-        {'bar': 49, 'pattern': 'echelon', 'side': -1, 'blend': 2},
-        {'bar': 56, 'pattern': 'loops'},
-        {'bar': 60, 'pattern': 'diamond'},
+        {'bar': 49, 'pattern': 'echelon', 'side': -1, 'blend': 2, 'swoop': [7.5, 9.7, 11.9, 14.1, 12, 18.5]},
+        {'bar': 56, 'pattern': 'loops', 'swoop': [7.5, 9.7, 9, 12, 16.3, 18.5]},
+        {'bar': 60, 'pattern': 'diamond', 'swoop': [1.5, 9.7, 11.9, 14.1, 1.5, 18.5]},
         {'bar': 64, 'pattern': 'crossing', 'radius': 18, 'bars': 4, 'blend': 1.5},
         {'bar': 68, 'pattern': 'orbit', 'offset': [-30, 15, 40], 'radius': 10, 'bars': 2, 'blend': 1.5, 'stagger': 0.3},
-        {'bar': 70.5, 'pattern': 'vee', 'blend': 1.5, 'stagger': 0.3}
+        {'bar': 70.5, 'pattern': 'vee', 'blend': 1.5, 'stagger': 0.3, 'swoop': [3, 9.7, 11.9, 14.1, 16.3, 18.5]}
     ],
     'gravy': [
         {'bar': 0, 'pattern': 'column', 'sway': 2.5},
         {'bar': 6.5, 'pattern': 'vee'},
         {'bar': 12, 'pattern': 'crossing', 'offset': [-4, 6, 0], 'radius': 13, 'bars': 3, 'blend': 2},
-        {'bar': 16, 'pattern': 'corkscrew', 'blend': 1.5},
-        {'bar': 20, 'pattern': 'rose', 'radius': 14, 'bars': 6, 'height': 6, 'blend': 2},
+        {'bar': 16, 'pattern': 'corkscrew', 'blend': 1.5, 'swoop': [12, 9.7, 11.9, 14.1, 15, 18.5]},
+        {'bar': 20, 'pattern': 'rose', 'radius': 14, 'bars': 6, 'height': 6, 'blend': 2, 'swoop': [7.5, 9.7, 11.9, 14.1, 18, 18.5]},
         {'bar': 24, 'pattern': 'orbit', 'radius': 13, 'bars': 4, 'blend': 1.5},
-        {'bar': 32, 'pattern': 'braid'},
-        {'bar': 36, 'pattern': 'abreast'},
+        {'bar': 32, 'pattern': 'braid', 'swoop': [7.5, 9.7, 13.5, 14.1, 18, 18.5]},
+        {'bar': 36, 'pattern': 'abreast', 'swoop': [12, 9.7, 9, 14.1, 15, 18.5]},
         {'bar': 40, 'pattern': 'vee'},
         {'bar': 44, 'pattern': 'orbit', 'radius': 9, 'bars': 1, 'blend': 1.5},
         {'bar': 46, 'pattern': 'orbit', 'center': [0, 120, -390], 'radius': 60, 'bars': 4, 'blend': 2, 'stagger': 0.15},
-        {'bar': 56, 'pattern': 'loops', 'blend': 6, 'stagger': 0.2},
+        {'bar': 56, 'pattern': 'loops', 'blend': 6, 'stagger': 0.2, 'swoop': [7.5, 10.5, 11.9, 14.1, 16.3, 18.5]},
         {'bar': 62, 'pattern': 'crossing', 'offset': [0, 5, 0], 'radius': 18, 'bars': 2, 'blend': 1.5},
         {'bar': 66, 'pattern': 'orbit', 'center': gravyBiscuits[0].center, 'radius': 22, 'bars': 2, 'blend': 1.5, 'stagger': 0.1},
         {'bar': 69, 'pattern': 'orbit', 'radius': 13, 'bars': 4, 'blend': 2.5},
@@ -145,27 +149,31 @@ export const formationTimelines = {
     'cornbread': [
         {'bar': 0, 'pattern': 'vee'},
         {'bar': 6, 'pattern': 'column', 'sway': 3, 'lead': 'cadets'},
-        {'bar': 10, 'pattern': 'orbit', 'center': [0, 9, 0], 'radius': 24, 'bars': 4, 'blend': 2, 'stagger': 0.4},
+        {'bar': 10, 'pattern': 'orbit', 'center': [0, 9, 0], 'radius': 24, 'bars': 4, 'blend': 2, 'stagger': 0.4,
+            'swoop': [9, 9.7, 11.9, 14.1, 19.5, 18.5]},
         {'bar': 14, 'pattern': 'orbit', 'center': [0, 6, 0], 'radius': 13, 'bars': 2, 'turn': -1, 'blend': 2},
         {'bar': 16, 'pattern': 'crossing', 'center': [0, 9, 0], 'radius': 18, 'bars': 4, 'blend': 2},
         {'bar': 20, 'pattern': 'rose', 'center': [0, 6, 0], 'radius': 18, 'bars': 8, 'blend': 2},
-        {'bar': 24, 'pattern': 'seats', 'blend': 2, 'stagger': 1},
-        {'bar': 30, 'pattern': 'orbit', 'center': [0, 10, 0], 'radius': 20, 'bars': 4, 'blend': 2, 'stagger': 0.6},
+        {'bar': 24, 'pattern': 'seats', 'blend': 2, 'stagger': 1, 'swoop': [6, 9.7, 11.9, 14.1, 16.3, 18.5]},
+        {'bar': 30, 'pattern': 'orbit', 'center': [0, 10, 0], 'radius': 20, 'bars': 4, 'blend': 2, 'stagger': 0.6,
+            'swoop': [7.5, 6, 11.9, 14.1, 16.3, 18.5]},
         {'bar': 34, 'pattern': 'figureEight', 'center': [0, 9, 0], 'length': 26, 'width': 14, 'bars': 4, 'blend': 2},
         {'bar': 37.5, 'pattern': 'vee', 'blend': 2},
         {'bar': 42, 'pattern': 'orbit', 'radius': 13, 'bars': 4},
-        {'bar': 44, 'pattern': 'corkscrew'},
-        {'bar': 46, 'pattern': 'abreast'},
-        {'bar': 143 / 3, 'pattern': 'orbit', 'center': [0, 7, 0], 'radius': 12, 'bars': 1.5, 'blend': 4 / 3, 'stagger': 0.6},
+        {'bar': 44, 'pattern': 'corkscrew', 'swoop': [7.5, 9.7, 11.9, 14.1, 18, 18.5]},
+        {'bar': 46, 'pattern': 'abreast', 'swoop': [7.5, 12, 11.9, 14.1, 16.3, 18.5]},
+        {'bar': 143 / 3, 'pattern': 'orbit', 'center': [0, 7, 0], 'radius': 12, 'bars': 1.5, 'blend': 4 / 3, 'stagger': 0.6,
+            'swoop': [7.5, 9, 11.9, 14.1, 16.3, 18.5]},
         {'bar': 51, 'pattern': 'crossing', 'center': [0, 9, 0], 'radius': 22, 'bars': 3, 'tilt': 30, 'blend': 2},
-        {'bar': 56, 'pattern': 'rose', 'center': [0, 7, 0], 'radius': 13, 'bars': 4, 'blend': 1.5},
+        {'bar': 56, 'pattern': 'rose', 'center': [0, 7, 0], 'radius': 13, 'bars': 4, 'blend': 1.5,
+            'swoop': [7.5, 9.7, 11.9, 14.1, 13.5, 18.5]},
         {'bar': 60, 'pattern': 'orbit', 'center': [0, 12, 0], 'radius': 26, 'bars': 4, 'blend': 2},
         {'bar': 64, 'pattern': 'crossing', 'center': [0, 8, 0], 'radius': 15, 'bars': 2, 'blend': 1.5},
         {'bar': 68, 'pattern': 'orbit', 'center': [0, 9, 0], 'radius': 20, 'bars': 4, 'blend': 2}
     ],
     'fanfare': [
         {'bar': 0, 'pattern': 'orbit', 'center': [0, 9, 0], 'radius': 20, 'bars': 4, 'phase': 0.75},
-        {'bar': 8, 'pattern': 'orbit', 'center': [0, 16, 0], 'radius': 34, 'bars': 6, 'blend': 2}
+        {'bar': 8, 'pattern': 'orbit', 'center': [0, 16, 0], 'radius': 34, 'bars': 6, 'blend': 2, 'swoop': [7.5, 9, 11.9, 13.5, 16.3, 22.5]}
     ]
 };
 
@@ -210,10 +218,10 @@ function keyPlace(context, ixKey, ixSaucer) {
     const before = keyPlace(context, ixKey - 1, ixSaucer);
     const mix = (vecA, vecB) => vecAdd(vecScale(vecA, 1 - blend), vecScale(vecB, blend));
 
-    // It swoops up as it goes, each saucer to its own height, so that its way from one pattern to the next passes over the
-    // flagship's dish and fin, and over the other saucers
+    // It swoops as it goes, each saucer to its own height (the key's "swoop", or up, each higher than the one before), so
+    // that its way from one pattern to the next passes over or under the flagship and the other saucers
     const rise = Math.sin(Math.PI * blend);
-    const swoop = (7.5 + 2.2 * ixSaucer) * rise * (2 - rise);
+    const swoop = (key.swoop?.[ixSaucer] ?? 7.5 + 2.2 * ixSaucer) * rise * (2 - rise);
     return {
         'position': vecAdd(mix(before.position, place.position), [0, swoop, 0]),
         'facing': vecNormalize(mix(before.facing, place.facing)),
@@ -396,7 +404,7 @@ const patterns = {
     'pack': ({actors, time}, ixSaucer) => {
         const {side, rank, bob} = saucerNumbers(time, ixSaucer);
         const jostle = Math.sin(1.3 * time + ixSaucer);
-        return about(actors.cadets, [-4.5 * rank + 0.8 * Math.sin(0.9 * time + 2 * ixSaucer), 0.6 * bob, side * (3 + 1.5 * jostle)],
+        return about(actors.cadets, [-5.5 * rank + 0.8 * Math.sin(0.9 * time + 2 * ixSaucer), 0.6 * bob, side * (3 + 1.5 * jostle)],
             [0, 0, -0.25 * side * jostle]);
     },
 

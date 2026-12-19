@@ -108,8 +108,32 @@ const saucerGradients = saucerColors.map((color) => [[0, [255, 255, 255], 0.9], 
 
 
 /**
- * Add the flagship to a scene - its mesh, swaying to the rhythm in its path and leaning into its turns, its engines'
- * exhaust and glow, its navigation lights and its beacon, and its broadcast's rings
+ * The flagship's pose - swaying to the rhythm in its path, like a waltz, and leaning into its turns
+ *
+ * @param {Object} rhythm - The scene's music's rhythm
+ * @param {number} time - The scene time, in seconds
+ * @param {Object} actor - The flagship's actor
+ * @returns {Object} Its "position", and its "matrix" (oriented and scaled)
+ */
+export function flagshipPose(rhythm, time, actor) {
+    // The sway, like a waltz - side to side over every two bars, leaning into it, and down on each bar's downbeat and
+    // up through the bar; it lilts, quick through the downbeat and lingering after, and is fuller with the music
+    const bars = time / rhythm.barSeconds;
+    const lilt = bars + 0.4 * Math.sin(2 * Math.PI * bars) / (2 * Math.PI);
+    const swing = (0.7 + 0.3 * rhythmLevel(rhythm, time)) * actor.scale;
+    const facing = facingMatrix(actor.facing);
+    const offset = [0, -0.2 * swing * Math.cos(2 * Math.PI * lilt), 0.5 * swing * Math.sin(Math.PI * lilt)];
+    const sway = matApply(facing, [0, 0, -0.1 * swing * Math.sin(Math.PI * lilt)]);
+    return {
+        'position': vecAdd(actor.position, matApply(facing, offset)),
+        'matrix': orientationMatrix(actor.facing, vecAdd(bankLean(actor.acceleration, actor.facing), sway), actor.scale)
+    };
+}
+
+
+/**
+ * Add the flagship to a scene - its mesh, in its pose (see [flagshipPose]{@link module:movies/cornbread/sets.flagshipPose}),
+ * its engines' exhaust and glow, its navigation lights and its beacon, and its broadcast's rings
  *
  * @param {Object} set - The set
  * @param {module:lib/scene~Scene} scene - The scene
@@ -120,17 +144,7 @@ const saucerGradients = saucerColors.map((color) => [[0, [255, 255, 255], 0.9], 
  */
 export function addFlagship(set, scene, actor, thrust, broadcast) {
     const {rhythm, time, meshes} = set;
-
-    // The sway, like a waltz - side to side over every two bars, leaning into it, and down on each bar's downbeat and
-    // up through the bar; it lilts, quick through the downbeat and lingering after, and is fuller with the music
-    const bars = time / rhythm.barSeconds;
-    const lilt = bars + 0.4 * Math.sin(2 * Math.PI * bars) / (2 * Math.PI);
-    const swing = (0.7 + 0.3 * rhythmLevel(rhythm, time)) * actor.scale;
-    const facing = facingMatrix(actor.facing);
-    const offset = [0, -0.2 * swing * Math.cos(2 * Math.PI * lilt), 0.5 * swing * Math.sin(Math.PI * lilt)];
-    const position = vecAdd(actor.position, matApply(facing, offset));
-    const sway = matApply(facing, [0, 0, -0.1 * swing * Math.sin(Math.PI * lilt)]);
-    const matrix = orientationMatrix(actor.facing, vecAdd(bankLean(actor.acceleration, actor.facing), sway), actor.scale);
+    const {position, matrix} = flagshipPose(rhythm, time, actor);
     const point = (local) => vecAdd(position, matApply(matrix, local));
     sceneAddMesh(scene, meshes.flagship, matrix, position);
 

@@ -41,7 +41,8 @@ The movie player plays any movie, and other movies are under `movies/`, each in 
 `movies/SKILL.md` is a skill that teaches an AI how to make a movie the player plays. The first is
 `movies/cornbread/` - a music video for the Plunk Originals album "Cornbread", with a lead-in and a lead-out: the Space
 Patrol's flagship broadcasts to the cadets, their saucers join it and fly in formations that change with the music
-(around the flagship, and around and back from the scenery), and they bring home the cornbread for the feast. The
+(around the flagship, and around and back from the scenery - never through each other, the flagship, or the table),
+and they bring home the cornbread for the feast. The
 flagship is detailed, with the cornbread loaf's emblem on its tail fin and wings, and it sways gently with the music,
 like a waltz. Between the songs there's a breath: each song's last chord rings out as its picture fades, and then the
 next song begins.
