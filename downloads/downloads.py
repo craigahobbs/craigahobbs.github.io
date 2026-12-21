@@ -19,11 +19,13 @@ PACKAGES = [
     {'Package': 'element-model', 'Language': 'JavaScript'},
     {'Package': 'markdown-model', 'Language': 'JavaScript'},
     {'Package': 'markdown-up', 'Language': 'JavaScript'},
+    {'Package': 'picohear', 'Language': 'JavaScript'},
     {'Package': 'picoocr', 'Language': 'JavaScript'},
     {'Package': 'picosong', 'Language': 'JavaScript'},
     {'Package': 'picovox', 'Language': 'JavaScript'},
     {'Package': 'schema-markdown', 'Language': 'JavaScript'},
     {'Package': 'simple-esm-lint', 'Language': 'JavaScript'},
+    {'Package': 'voice-commands', 'Language': 'JavaScript'},
 
     # Python packages
     {'Package': 'bare-script', 'Language': 'Python'},

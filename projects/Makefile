@@ -122,12 +122,14 @@ $(eval $(call PROJECT_RULES, javascript, bare-script, 'git@github.com:craigahobb
 $(eval $(call PROJECT_RULES, javascript, element-model, 'git@github.com:craigahobbs/element-model.git'))
 $(eval $(call PROJECT_RULES, javascript, markdown-model, 'git@github.com:craigahobbs/markdown-model.git'))
 $(eval $(call PROJECT_RULES, javascript, markdown-up, 'git@github.com:craigahobbs/markdown-up.git'))
+$(eval $(call PROJECT_RULES, javascript, picohear, 'git@github.com:craigahobbs/picohear.git'))
 $(eval $(call PROJECT_RULES, javascript, picoocr, 'git@github.com:craigahobbs/picoocr.git'))
 $(eval $(call PROJECT_RULES, javascript, picosong, 'git@github.com:craigahobbs/picosong.git'))
 $(eval $(call PROJECT_RULES, javascript, picovox, 'git@github.com:craigahobbs/picovox.git'))
 $(eval $(call PROJECT_RULES, javascript, schema-markdown-doc, 'git@github.com:craigahobbs/schema-markdown-doc.git'))
 $(eval $(call PROJECT_RULES, javascript, schema-markdown-js, 'git@github.com:craigahobbs/schema-markdown-js.git'))
 $(eval $(call PROJECT_RULES, javascript, simple-esm-lint, 'git@github.com:craigahobbs/simple-esm-lint.git'))
+$(eval $(call PROJECT_RULES, javascript, voice-commands, 'git@github.com:craigahobbs/voice-commands.git'))
 
 # Python projects
 $(eval $(call PROJECT_RULES, python, bare-script-py, 'git@github.com:craigahobbs/bare-script-py.git'))
@@ -147,6 +149,7 @@ $(eval $(call PROJECT_RULES, build, javascript-build, 'git@github.com:craigahobb
 $(eval $(call PROJECT_RULES, build, python-build, 'git@github.com:craigahobbs/python-build.git', no-parallel))
 
 # Other projects
+$(eval $(call PROJECT_RULES, other, adventure, 'git@github.com:craigahobbs/adventure.git'))
 $(eval $(call PROJECT_RULES, other, antikythera, 'git@github.com:craigahobbs/antikythera.git'))
 $(eval $(call PROJECT_RULES, other, bare-script-c, 'git@github.com:craigahobbs/bare-script-c.git'))
 $(eval $(call PROJECT_RULES, other, craigahobbs.github.io, 'git@github.com:craigahobbs/craigahobbs.github.io.git'))
