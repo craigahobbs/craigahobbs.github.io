@@ -19,10 +19,6 @@ $(eval $(call WGET, https://craigahobbs.github.io/python-build/pylintrc))
 include Makefile.tool
 
 
-# The maintainer's own packages are exempt from the minimum release age
-RELEASE_AGE_EXCLUDE := bare-script
-
-
 # Development dependencies
 TESTS_REQUIRE := bare-script coverage pylint
 

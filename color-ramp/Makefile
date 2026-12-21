@@ -18,10 +18,6 @@ $(eval $(call WGET, https://craigahobbs.github.io/python-build/Makefile.tool))
 include Makefile.tool
 
 
-# The maintainer's own packages are exempt from the minimum release age
-RELEASE_AGE_EXCLUDE := bare-script chisel markdown-up schema-markdown
-
-
 # Development dependencies
 TESTS_REQUIRE := bare-script markdown-up
 
