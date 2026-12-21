@@ -5,6 +5,8 @@
 
 [Antikythera Mechanism](https://craigahobbs.github.io/antikythera/)
 
+[The Heartfire of Wickhollow](https://craigahobbs.github.io/adventure/)
+
 [MarkdownUp](https://craigahobbs.github.io/markdown-up/)
 
 [npm Dependency Explorer](https://craigahobbs.github.io/npm-dependency-explorer/)
@@ -28,6 +30,8 @@
 
 [markdown-model](https://github.com/craigahobbs/markdown-model#readme)
 
+[picohear](https://github.com/craigahobbs/picohear#readme)
+
 [picoocr](https://github.com/craigahobbs/picoocr#readme)
 
 [picosong](https://github.com/craigahobbs/picosong#readme)
@@ -37,6 +41,8 @@
 [schema-markdown-js](https://github.com/craigahobbs/schema-markdown-js#readme)
 
 [simple-esm-lint](https://github.com/craigahobbs/simple-esm-lint#readme)
+
+[voice-commands](https://github.com/craigahobbs/voice-commands#readme)
 
 
 ## Python Packages
