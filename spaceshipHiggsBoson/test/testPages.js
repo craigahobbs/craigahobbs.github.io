@@ -233,7 +233,7 @@ test('storyboardPage', () => {
 
 test('storyboardPage, narrow', () => {
     const window = windowNew();
-    const page = pageRender(window, storyboardPage(spaceshipMovie, new Stills(window, spaceshipMovie), 200, () => null));
+    const page = pageRender(window, storyboardPage(spaceshipMovie, new Stills(window, spaceshipMovie), 200, null));
     const panel = page.querySelector('.panel');
     assert.equal(panel.getAttribute('style'), 'width: 200px;');
     assert.equal(panel.querySelector('canvas').style.width, '200px');
@@ -247,7 +247,7 @@ test('storyboardPage, lens', () => {
     shotCamera.lens = 2;
     try {
         const window = windowNew();
-        const page = pageRender(window, storyboardPage(spaceshipMovie, new Stills(window, spaceshipMovie), 1000, () => null));
+        const page = pageRender(window, storyboardPage(spaceshipMovie, new Stills(window, spaceshipMovie), 1000, null));
         const panels = [...page.querySelectorAll('.panel')];
         assert.deepEqual(
             panelNotes(panels[37]), ['Shot 11.1 · 5:48 · 32 s', 'Wide shot · The stars', 'Orbit, linear, lens 2x', 'Music: end']
@@ -354,7 +354,7 @@ test('castPage, a movie of its own', () => {
     assert.deepEqual([...locations.children].map(panelNotes), [['The stage', 'Scenes: One']]);
 
     // The storyboard - the shot's length is to the tenth of a second
-    const storyboard = pageRender(window, storyboardPage(movie, stills, 1000, () => null));
+    const storyboard = pageRender(window, storyboardPage(movie, stills, 1000, null));
     assert.deepEqual(panelNotes(storyboard.querySelector('.panel')), [
         'Shot 1.1 · 0:00 · 2.2 s', 'Wide shot · The stage', 'Static camera, ease in and out'
     ]);

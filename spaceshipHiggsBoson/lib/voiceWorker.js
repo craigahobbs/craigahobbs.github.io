@@ -76,7 +76,7 @@ export function voiceWorker(scope, importFn = (url) => import(url)) {
 
 
 // Start the worker, in a worker
-/* c8 ignore next 3 */
+/* node:coverage ignore next 3 */
 if (typeof globalThis.WorkerGlobalScope !== 'undefined' && globalThis instanceof globalThis.WorkerGlobalScope) {
     voiceWorker(globalThis);
 }
