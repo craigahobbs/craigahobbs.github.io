@@ -95632,5 +95632,119 @@
         "Language": "Python",
         "Date": "2026-12-28",
         "Downloads": 4488
+    },
+    {
+        "Package": "bare-script",
+        "Language": "JavaScript",
+        "Date": "2026-12-29",
+        "Downloads": 181
+    },
+    {
+        "Package": "element-model",
+        "Language": "JavaScript",
+        "Date": "2026-12-29",
+        "Downloads": 37
+    },
+    {
+        "Package": "markdown-model",
+        "Language": "JavaScript",
+        "Date": "2026-12-29",
+        "Downloads": 92
+    },
+    {
+        "Package": "markdown-up",
+        "Language": "JavaScript",
+        "Date": "2026-12-29",
+        "Downloads": 90
+    },
+    {
+        "Package": "picohear",
+        "Language": "JavaScript",
+        "Date": "2026-12-29",
+        "Downloads": 31
+    },
+    {
+        "Package": "picoocr",
+        "Language": "JavaScript",
+        "Date": "2026-12-29",
+        "Downloads": 22
+    },
+    {
+        "Package": "picosong",
+        "Language": "JavaScript",
+        "Date": "2026-12-29",
+        "Downloads": 714
+    },
+    {
+        "Package": "picovox",
+        "Language": "JavaScript",
+        "Date": "2026-12-29",
+        "Downloads": 52
+    },
+    {
+        "Package": "schema-markdown",
+        "Language": "JavaScript",
+        "Date": "2026-12-29",
+        "Downloads": 44
+    },
+    {
+        "Package": "simple-esm-lint",
+        "Language": "JavaScript",
+        "Date": "2026-12-29",
+        "Downloads": 23
+    },
+    {
+        "Package": "voice-commands",
+        "Language": "JavaScript",
+        "Date": "2026-12-29",
+        "Downloads": 23
+    },
+    {
+        "Package": "bare-script",
+        "Language": "Python",
+        "Date": "2026-12-29",
+        "Downloads": 9
+    },
+    {
+        "Package": "chisel",
+        "Language": "Python",
+        "Date": "2026-12-29",
+        "Downloads": 19
+    },
+    {
+        "Package": "markdown-up",
+        "Language": "Python",
+        "Date": "2026-12-29",
+        "Downloads": 1
+    },
+    {
+        "Package": "ollama-chat",
+        "Language": "Python",
+        "Date": "2026-12-29",
+        "Downloads": 25
+    },
+    {
+        "Package": "schema-markdown",
+        "Language": "Python",
+        "Date": "2026-12-29",
+        "Downloads": 20
+    },
+    {
+        "Package": "simple-git-changelog",
+        "Language": "Python",
+        "Date": "2026-12-29",
+        "Downloads": 1
+    },
+    {
+        "Package": "template-specialize",
+        "Language": "Python",
+        "Date": "2026-12-29",
+        "Downloads": 551
+    },
+    {
+        "Package": "unittest-parallel",
+        "Language": "Python",
+        "Date": "2026-12-29",
+        "Downloads": 3848
     }
 ]
